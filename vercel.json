@@ -4,8 +4,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "builds": [
-    { "src": "api/*.php", "use": "vercel-php", "config": { "includeFiles": ["algraphybackend/src/**", "vendor/**"] } },
-    { "src": "algraphybackend/public/*.php", "use": "vercel-php", "config": { "includeFiles": ["algraphybackend/src/**", "vendor/**"] } },
+    { "src": "algraphybackend/public/index.php", "use": "vercel-php", "config": { "includeFiles": ["algraphybackend/src/**", "vendor/**"] } },
     { "src": "index.php", "use": "vercel-php", "config": { "includeFiles": ["algraphybackend/src/**", "vendor/**"] } },
     { "src": "studio-panel/**", "use": "@vercel/static" },
     { "src": "css/**", "use": "@vercel/static" },
@@ -19,10 +18,6 @@
     { "source": "/profile", "destination": "/studio-panel/profile", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/api/check_cloud", "destination": "/api/check_cloud.php" },
-    { "source": "/api/test_full_cycle", "destination": "/api/test_full_cycle.php" },
-    { "source": "/api/debug", "destination": "/api/debug.php" },
-    { "source": "/api/diagnose", "destination": "/api/diagnose.php" },
     { "source": "/api/(.*)", "destination": "/algraphybackend/public/index.php" },
     { "source": "/auth", "destination": "/auth.html" },
     { "source": "/studio-panel/js/(.*)", "destination": "/studio-panel/js/$1" },
@@ -32,8 +27,6 @@
     { "src": "/studio-panel/js/(.*)", "dest": "/studio-panel/js/$1" },
     { "src": "/studio-panel/css/(.*)", "dest": "/studio-panel/css/$1" },
     { "handle": "filesystem" },
-    { "src": "/api/debug", "dest": "/api/debug.php" },
-    { "src": "/api/diagnose", "dest": "/api/diagnose.php" },
     { "src": "/api/(.*)", "dest": "/algraphybackend/public/index.php" },
     { "src": "/studio-panel/(.*)", "dest": "/studio-panel/$1" },
     { "src": "/(.*)", "dest": "/index.php" }

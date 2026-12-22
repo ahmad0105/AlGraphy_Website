@@ -4,8 +4,22 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "builds": [
-    { "src": "algraphybackend/public/index.php", "use": "vercel-php", "config": { "includeFiles": ["algraphybackend/src/**", "vendor/**"] } },
-    { "src": "index.php", "use": "vercel-php", "config": { "includeFiles": ["algraphybackend/src/**", "vendor/**"] } },
+    {
+      "src": "algraphybackend/public/index.php",
+      "use": "vercel-php",
+      "config": {
+        "includeFiles": ["algraphybackend/src/**", "vendor/**"],
+        "excludeFiles": "{Assets/**,css/**,js/**,studio-panel/**,database/**}"
+      }
+    },
+    {
+      "src": "index.php",
+      "use": "vercel-php",
+      "config": {
+        "includeFiles": ["algraphybackend/src/**", "vendor/**"],
+        "excludeFiles": "{Assets/**,css/**,js/**,studio-panel/**,database/**}"
+      }
+    },
     { "src": "studio-panel/**", "use": "@vercel/static" },
     { "src": "css/**", "use": "@vercel/static" },
     { "src": "js/**", "use": "@vercel/static" },

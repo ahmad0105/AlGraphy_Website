@@ -2,5 +2,12 @@ algraphybackend/public/uploads/**
 Assets/video/**
 algraphybackend/vendor/cloudinary/cloudinary_php/tests/**
 algraphybackend/vendor/guzzlehttp/guzzle/docs/**
+css/libs/fontawesome/svgs/**
+css/libs/fontawesome/svgs-full/**
+css/libs/fontawesome/sprites/**
+css/libs/fontawesome/sprites-full/**
+css/libs/fontawesome/scss/**
+css/libs/fontawesome/metadata/**
+css/libs/fontawesome/js/**
 .git/**
 node_modules/**

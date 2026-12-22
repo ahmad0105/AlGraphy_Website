@@ -1,8 +1,5 @@
 {
   "version": 2,
-  "name": "algraphy-studio-v2",
-  "cleanUrls": true,
-  "trailingSlash": false,
   "functions": {
     "api/core.php": {
       "runtime": "vercel-php@0.8.0",
@@ -15,14 +12,15 @@
       "excludeFiles": "{Assets/**,css/**,js/**,studio-panel/**,database/**}"
     }
   },
-  "redirects": [
-    { "source": "/dashboard", "destination": "/studio-panel/", "permanent": true },
-    { "source": "/dashboard/(.*)", "destination": "/studio-panel/$1", "permanent": true },
-    { "source": "/profile", "destination": "/studio-panel/profile", "permanent": true }
-  ],
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/core.php" },
-    { "source": "/auth", "destination": "/auth.html" },
-    { "source": "/(.*)", "destination": "/api/main.php" }
+  "routes": [
+    { "src": "^/dashboard$", "status": 308, "headers": { "Location": "/studio-panel/" } },
+    { "src": "^/dashboard/(.*)$", "status": 308, "headers": { "Location": "/studio-panel/$1" } },
+    { "src": "^/profile$", "status": 308, "headers": { "Location": "/studio-panel/profile" } },
+    { "src": "^/api/(.*)$", "dest": "/api/core" },
+    { "src": "^/auth$", "dest": "/auth.html" },
+    { "src": "^/$", "dest": "/api/main" },
+    { "src": "^/index\\.php$", "dest": "/api/main" },
+    { "handle": "filesystem" },
+    { "src": "^/(.*)$", "dest": "/api/main" }
   ]
 }

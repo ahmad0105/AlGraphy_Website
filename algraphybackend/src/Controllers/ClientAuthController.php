@@ -183,7 +183,7 @@ class ClientAuthController extends BaseController
             $this->sendJson(["status" => "error", "message" => "Please provide a valid email address."], 400);
         }
 
-        // Secure Secure File Upload Handling
+        // Secure File Upload Handling
         $profilePicPath = null;
         if (isset($_FILES['profile_image']) && $_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
             $tmpPath = $_FILES['profile_image']['tmp_name'];
@@ -197,20 +197,25 @@ class ClientAuthController extends BaseController
                 $this->sendJson(["status" => "error", "message" => "Invalid image type."], 400);
             }
 
-            $fileName = uniqid('client_', true) . '.png'; 
-            $uploadDir = __DIR__ . '/../../public/uploads/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-            
-            $localPath = $uploadDir . $fileName;
-            if (move_uploaded_file($tmpPath, $localPath)) {
-                // NEW: Upload to Cloudinary
-                $cloudUrl = $this->uploadToCloudinary($localPath, 'client_profiles');
-                if ($cloudUrl) {
-                    $profilePicPath = $cloudUrl;
-                    unlink($localPath);
+            // Hybrid upload: local backup only on localhost, direct Cloudinary upload on Vercel
+            if (getenv('VERCEL') === '1') {
+                $cloudUrl = $this->uploadToCloudinary($tmpPath, 'client_profiles');
+                if (!$cloudUrl) {
+                    $this->sendJson(["status" => "error", "message" => "Failed to upload image."], 500);
                 }
+                $profilePicPath = $cloudUrl;
             } else {
-                $this->sendJson(["status" => "error", "message" => "Failed to save image."], 500);
+                $fileName = uniqid('client_', true) . '.png';
+                $uploadDir = __DIR__ . '/../../public/uploads/';
+                if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+
+                $localPath = $uploadDir . $fileName;
+                if (move_uploaded_file($tmpPath, $localPath)) {
+                    $cloudUrl = $this->uploadToCloudinary($localPath, 'client_profiles');
+                    $profilePicPath = $cloudUrl ?: ('uploads/' . $fileName);
+                } else {
+                    $this->sendJson(["status" => "error", "message" => "Failed to save image."], 500);
+                }
             }
         }
 
@@ -236,9 +241,10 @@ class ClientAuthController extends BaseController
 
             $_SESSION['client_name'] = $fullName;
 
-            // Return full absolute URL for the frontend
-            // Return relative path for the frontend (clean for both environments)
-            $fullImagePath = $profilePicPath ? 'algraphybackend/public/' . $profilePicPath : null;
+            // Return full Cloudinary URL as-is, or relative path for local backups
+            $fullImagePath = $profilePicPath
+                ? ((strpos($profilePicPath, 'http') === 0) ? $profilePicPath : 'algraphybackend/public/' . $profilePicPath)
+                : null;
 
             $this->sendJson([
                 "status" => "success", 

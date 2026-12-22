@@ -37,8 +37,5 @@
     { "src": "/api/(.*)", "dest": "/algraphybackend/public/index.php" },
     { "src": "/studio-panel/(.*)", "dest": "/studio-panel/$1" },
     { "src": "/(.*)", "dest": "/index.php" }
-  ],
-  "crons": [
-    { "path": "/api/site/hero", "schedule": "*/10 * * * *" }
   ]
 }

@@ -4,14 +4,14 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
-    "index.php": {
+    "api/core.php": {
       "runtime": "vercel-php@0.9.0",
-      "includeFiles": "{algraphybackend/src/**,vendor/**}",
+      "includeFiles": "{algraphybackend/src/**,algraphybackend/public/index.php,vendor/**}",
       "excludeFiles": "{Assets/**,css/**,js/**,studio-panel/**,database/**}"
     },
-    "algraphybackend/public/index.php": {
+    "api/main.php": {
       "runtime": "vercel-php@0.9.0",
-      "includeFiles": "{algraphybackend/src/**,vendor/**}",
+      "includeFiles": "{index.php,algraphybackend/src/**,vendor/**}",
       "excludeFiles": "{Assets/**,css/**,js/**,studio-panel/**,database/**}"
     }
   },
@@ -21,8 +21,8 @@
     { "source": "/profile", "destination": "/studio-panel/profile", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/algraphybackend/public/index.php" },
+    { "source": "/api/(.*)", "destination": "/api/core.php" },
     { "source": "/auth", "destination": "/auth.html" },
-    { "source": "/(.*)", "destination": "/index.php" }
+    { "source": "/(.*)", "destination": "/api/main.php" }
   ]
 }

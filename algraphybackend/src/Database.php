@@ -57,12 +57,26 @@ class Database
                 PDO::ATTR_EMULATE_PREPARES => false,                // Use real prepared statements
             ];
 
-            // Enable SSL for Cloud Databases (like Aiven) - Version-safe check for PHP 8.5+
+            // Enable SSL/TLS for Cloud Databases (like TiDB Cloud / Aiven) - Version-safe check for PHP 8.5+
             if ($this->port !== 3306) {
+                $sslCaConst = defined('Pdo\Mysql::ATTR_SSL_CA')
+                    ? \Pdo\Mysql::ATTR_SSL_CA
+                    : (defined('PDO::MYSQL_ATTR_SSL_CA') ? PDO::MYSQL_ATTR_SSL_CA : 1009);
                 $sslVerifyConst = defined('Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT') 
                     ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT 
                     : (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') ? PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT : 1014);
-                
+
+                $caPaths = [
+                    '/etc/ssl/certs/ca-certificates.crt',
+                    '/etc/pki/tls/certs/ca-bundle.crt',
+                    '/etc/ssl/cert.pem',
+                ];
+                foreach ($caPaths as $caPath) {
+                    if (file_exists($caPath)) {
+                        $options[$sslCaConst] = $caPath;
+                        break;
+                    }
+                }
                 $options[$sslVerifyConst] = false;
             }
 

@@ -9,5 +9,11 @@ css/libs/fontawesome/sprites-full/**
 css/libs/fontawesome/scss/**
 css/libs/fontawesome/metadata/**
 css/libs/fontawesome/js/**
+api/check_cloud.php
+api/debug.php
+api/diagnose.php
+api/fix_admin_pic.php
+api/fix_sessions.php
+api/test_full_cycle.php
 .git/**
 node_modules/**

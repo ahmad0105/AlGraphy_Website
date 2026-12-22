@@ -142,6 +142,29 @@ CREATE TABLE site_settings (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    profile_image VARCHAR(255) DEFAULT 'Assets/image/default_avatar.png',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id VARCHAR(255) NOT NULL PRIMARY KEY,
+    data TEXT NOT NULL,
+    timestamp INT(11) NOT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS site_footer_links (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    category ENUM('CONTACT', 'SOCIAL') NOT NULL,
+    title VARCHAR(100) NOT NULL,
+    url VARCHAR(255) DEFAULT '#',
+    order_index INT DEFAULT 0
+) ENGINE=InnoDB;
+
 
 -- ===========================================
 -- 5. SEED DATA

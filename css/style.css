@@ -1030,42 +1030,61 @@ p {
 /* Section wrapper */
 .portfolio-section {
     padding: 100px 0;
+    overflow-x: hidden;
+}
+
+/* Full-bleed container so project rectangles start flush from viewport edges */
+.portfolio-section > .container {
+    max-width: 100%;
+    padding: 0;
 }
 
 /* Section header — shared style */
 .portfolio-section .section-header {
     text-align: center;
     margin-bottom: 80px;
+    padding: 0 40px;
     color: var(--text-secondary);
 
     font-size: 0.9rem;
     letter-spacing: 2px;
 }
 
+/* Decorative SVG rect replaced by exact viewport-aware CSS borders on .project-item */
 .project-rect-svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-    pointer-events: none;
-    overflow: visible;
+    display: none;
 }
 
-/* Project grid — 2 columns, alternating via direction: rtl, contained inside borders */
+/* Project grid — 2 columns, full-bleed from one viewport edge to (button radius 65px + 30px screen padding) */
 .project-item {
     position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 60px;
     align-items: center;
-    padding: 45px 95px;
-    margin: 0 70px 120px;
+    width: calc(100% - 95px);
+    border: 2px solid var(--primary);
     direction: rtl;
     /* Creates alternating layout with HTML child order */
 }
 
-/* Keep content above decorative SVG border */
+/* Odd items (1, 3, 5...): flush to LEFT screen edge, button centered on RIGHT border with 30px viewport gap */
+.project-item:nth-of-type(odd) {
+    margin: 0 95px 120px 0;
+    padding: 45px 95px 45px max(40px, calc((100vw - 1300px) / 2 + 40px));
+    border-left: none;
+    border-radius: 0 50px 50px 0;
+}
+
+/* Even items (2, 4, 6...): flush to RIGHT screen edge, button centered on LEFT border with 30px viewport gap */
+.project-item:nth-of-type(even) {
+    margin: 0 0 120px 95px;
+    padding: 45px max(40px, calc((100vw - 1300px) / 2 + 40px)) 45px 95px;
+    border-right: none;
+    border-radius: 50px 0 0 50px;
+}
+
+/* Keep content above border layers */
 .project-item > .project-image,
 .project-item > .project-text {
     position: relative;
@@ -1776,17 +1795,24 @@ p {
         gap: 30px;
     }
 
-    /* Portfolio: single column for tablet, simplified direction */
-    .project-item {
+    /* Portfolio: single column for tablet, full rounded border inside container */
+    .portfolio-section > .container {
+        padding: 0 20px;
+    }
+
+    .project-item,
+    .project-item:nth-of-type(odd),
+    .project-item:nth-of-type(even) {
         grid-template-columns: 1fr;
         direction: ltr !important;
         gap: 20px;
+        width: 100%;
         margin: 0 0 120px;
-        padding: 30px 24px 70px;
-        /* added margin to leave space for button overflow below */
+        padding: 30px 24px 75px;
+        border: 2px solid var(--primary);
+        border-radius: 36px;
         text-align: center;
         position: relative;
-        /* ensure absolute button offsets work relative to this container */
     }
 
     .project-text,
@@ -1808,17 +1834,9 @@ p {
         order: -1;
     }
 
-    /* Re-enable decorative SVG rects but constrain their width so they don't break horizontal scroll */
+    /* SVG rect remains hidden — CSS border on .project-item handles all breakpoints cleanly */
     .project-rect-svg {
-        display: block;
-    }
-
-    /* Fit decorative SVG rect cleanly to mobile/tablet card */
-    .project-rect {
-        x: 0 !important;
-        y: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
+        display: none;
     }
 
     /* Centers the VIEW PROJECT button EXACTLY on the bottom line of the SVG rect */

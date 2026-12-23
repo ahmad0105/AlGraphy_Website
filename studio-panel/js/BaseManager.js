@@ -106,11 +106,19 @@ class BaseManager {
     }
 
     showError(msg) {
-        this.container.innerHTML = `<div style="grid-column: 1/-1; color: red; text-align: center; padding: 40px;">${msg}</div>`;
+        const div = document.createElement('div');
+        div.style.cssText = 'grid-column: 1/-1; color: red; text-align: center; padding: 40px;';
+        div.textContent = msg == null ? '' : String(msg);
+        this.container.innerHTML = '';
+        this.container.appendChild(div);
     }
 
     showEmptyState() {
-        this.container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 50px; color: var(--text-muted);">No ${this.entityName} found.</div>`;
+        const div = document.createElement('div');
+        div.style.cssText = 'grid-column: 1/-1; text-align: center; padding: 50px; color: var(--text-muted);';
+        div.textContent = `No ${this.entityName} found.`;
+        this.container.innerHTML = '';
+        this.container.appendChild(div);
     }
 
     async handleDelete(id, deleteFunc) {

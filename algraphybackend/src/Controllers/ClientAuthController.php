@@ -18,10 +18,13 @@ namespace AlGraphy\Controllers;
  */
 
 use AlGraphy\Database;
+use AlGraphy\Traits\ValidationTrait;
 use PDO;
 
 class ClientAuthController extends BaseController
 {
+    use ValidationTrait;
+
     /**
      * 2. Constructor (Dependency Injection)
      */
@@ -31,29 +34,10 @@ class ClientAuthController extends BaseController
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
-
-        // Ensure database table consistency
-        $this->ensureProfileImageColumnExists();
     }
 
     /**
-     * 3. Database Schema Helpers
-     * Gracefully adds missing columns to the users table if necessary.
-     */
-    private function ensureProfileImageColumnExists(): void 
-    {
-        try {
-            $stmt = $this->database->connect()->query("SHOW COLUMNS FROM users LIKE 'profile_image'");
-            if ($stmt->rowCount() === 0) {
-                $this->database->connect()->exec("ALTER TABLE users ADD COLUMN profile_image VARCHAR(255) DEFAULT 'Assets/image/default_avatar.png'");
-            }
-        } catch (\PDOException $e) {
-            // Error ignored if table doesn't exist yet
-        }
-    }
-
-    /**
-     * 4. Login Workflow
+     * 3. Login Workflow
      */
     public function login(): void 
     {
@@ -73,6 +57,7 @@ class ClientAuthController extends BaseController
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password_hash'])) {
+            session_regenerate_id(true);
             $_SESSION['client_id'] = $user['id'];
             $_SESSION['client_name'] = $user['full_name'];
             
@@ -183,34 +168,43 @@ class ClientAuthController extends BaseController
             $this->sendJson(["status" => "error", "message" => "Please provide a valid email address."], 400);
         }
 
-        // Secure Secure File Upload Handling
+        // Secure File Upload Handling (MIME + max 5MB size check)
         $profilePicPath = null;
         if (isset($_FILES['profile_image']) && $_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
-            $tmpPath = $_FILES['profile_image']['tmp_name'];
-
-            // Validate MIME type
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $mimeType = $finfo->file($tmpPath);
-
-            $allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
-            if (!in_array($mimeType, $allowedMimeTypes)) {
-                $this->sendJson(["status" => "error", "message" => "Invalid image type."], 400);
+            $validationError = $this->validateImageUpload($_FILES['profile_image'], 5);
+            if ($validationError !== null) {
+                $this->sendJson(["status" => "error", "message" => $validationError], 400);
             }
 
-            $fileName = uniqid('client_', true) . '.png'; 
-            $uploadDir = __DIR__ . '/../../public/uploads/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-            
-            $localPath = $uploadDir . $fileName;
-            if (move_uploaded_file($tmpPath, $localPath)) {
-                // NEW: Upload to Cloudinary
-                $cloudUrl = $this->uploadToCloudinary($localPath, 'client_profiles');
-                if ($cloudUrl) {
-                    $profilePicPath = $cloudUrl;
-                    unlink($localPath);
+            $tmpPath = $_FILES['profile_image']['tmp_name'];
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $mimeType = $finfo->file($tmpPath);
+            $ext = match ($mimeType) {
+                'image/jpeg' => 'jpg',
+                'image/png'  => 'png',
+                'image/webp' => 'webp',
+                default      => 'png'
+            };
+
+            // Hybrid upload: local backup only on localhost, direct Cloudinary upload on Vercel
+            if (getenv('VERCEL') === '1') {
+                $cloudUrl = $this->uploadToCloudinary($tmpPath, 'client_profiles');
+                if (!$cloudUrl) {
+                    $this->sendJson(["status" => "error", "message" => "Failed to upload image."], 500);
                 }
+                $profilePicPath = $cloudUrl;
             } else {
-                $this->sendJson(["status" => "error", "message" => "Failed to save image."], 500);
+                $fileName = uniqid('client_', true) . '.' . $ext;
+                $uploadDir = __DIR__ . '/../../public/uploads/';
+                if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+
+                $localPath = $uploadDir . $fileName;
+                if (move_uploaded_file($tmpPath, $localPath)) {
+                    $cloudUrl = $this->uploadToCloudinary($localPath, 'client_profiles');
+                    $profilePicPath = $cloudUrl ?: ('uploads/' . $fileName);
+                } else {
+                    $this->sendJson(["status" => "error", "message" => "Failed to save image."], 500);
+                }
             }
         }
 
@@ -236,9 +230,10 @@ class ClientAuthController extends BaseController
 
             $_SESSION['client_name'] = $fullName;
 
-            // Return full absolute URL for the frontend
-            // Return relative path for the frontend (clean for both environments)
-            $fullImagePath = $profilePicPath ? 'algraphybackend/public/' . $profilePicPath : null;
+            // Return full Cloudinary URL as-is, or relative path for local backups
+            $fullImagePath = $profilePicPath
+                ? ((strpos($profilePicPath, 'http') === 0) ? $profilePicPath : 'algraphybackend/public/' . $profilePicPath)
+                : null;
 
             $this->sendJson([
                 "status" => "success", 

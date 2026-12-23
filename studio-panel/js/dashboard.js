@@ -10,6 +10,21 @@
  * @class DashboardHandler
  */
 
+const escapeDashboardHtml = (value) => {
+    const str = value == null ? '' : String(value);
+    const base = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
+const sanitizeDashboardUrl = (url, fallback = '') => {
+    const str = url == null ? '' : String(url).trim();
+    if (!str) return fallback;
+    if (/^(?:javascript|vbscript|data):/i.test(str)) return fallback;
+    return str;
+};
+
 class DashboardHandler {
     /**
      * 1. Lifecycle & Property Initialization
@@ -32,9 +47,18 @@ class DashboardHandler {
      */
     async fetchDashboardData() {
         try {
-            const data = await APIService.getProfile();
-            
-            if (data.status === 'success') {
+            if (!window.algraphyAuthPromise) {
+                window.algraphyAuthPromise = APIService.getProfile();
+            }
+            const data = await window.algraphyAuthPromise;
+
+            if (data && data.status === 'success' && data.user) {
+                const isEmployee = typeof data.user.role === 'string' && data.user.role.trim().length > 0;
+                if (!isEmployee) {
+                    window.location.replace("profile");
+                    return;
+                }
+
                 // Update all name fields (Header and Sidebar)
                 const nameElements = document.querySelectorAll(".displayUserName");
                 nameElements.forEach(el => el.innerText = data.user.full_name);
@@ -42,10 +66,10 @@ class DashboardHandler {
                 if (this.userRoleElement && data.user.role) {
                     this.userRoleElement.innerText = data.user.role;
                 }
-                
+
                 // Update avatar if provided
                 if (this.avatarImg && data.user.profile_image) {
-                    this.avatarImg.src = data.user.profile_image;
+                    this.avatarImg.src = sanitizeDashboardUrl(data.user.profile_image, '../Assets/image/default_avatar.png');
                 }
 
                 // Fetch Recent Studio Projects (Mosaic)
@@ -63,10 +87,13 @@ class DashboardHandler {
                 // Fetch and Render Recent Inquiries (Leads)
                 this.renderRecentInquiries();
             } else {
-                console.warn("Session Expired: Authentication redirect may be required.");
+                try { localStorage.removeItem('algraphy_logged_in'); } catch (e) {}
+                window.location.replace("../auth");
             }
         } catch (error) {
             console.error("Critical Dashboard Failure: Unable to fetch user identity.", error);
+            try { localStorage.removeItem('algraphy_logged_in'); } catch (e) {}
+            window.location.replace("../auth");
         }
     }
 
@@ -130,9 +157,9 @@ class DashboardHandler {
                                 <i class="fa fa-layer-group" style="font-size: 1.5rem; color: var(--primary);"></i>
                             </div>
                             <div class="activity">
-                                <h2>${cat.name}</h2>
+                                <h2>${escapeDashboardHtml(cat.name)}</h2>
                             </div>
-                            <button class="btn" onclick="window.location.href='services_manage.html'">Details</button>
+                            <button class="btn" onclick="window.location.href='services_manage'">Details</button>
                         </div>
                     `;
                     listContainer.insertAdjacentHTML('beforeend', itemHtml);
@@ -169,14 +196,19 @@ class DashboardHandler {
                         avatarPath = `${baseUrl}/algraphybackend/public/${avatarPath}`;
                     }
                     
+                    const safeAvatar = escapeDashboardHtml(sanitizeDashboardUrl(avatarPath, localFallback));
+                    const safeFallback = escapeDashboardHtml(localFallback);
+                    const safeName = escapeDashboardHtml(emp.Full_name);
+                    const safeRole = escapeDashboardHtml(emp.Role);
+
                     const itemHtml = `
                         <div class="best-item">
-                            <img src="${avatarPath}" 
-                                 alt="${emp.Full_name}" 
-                                 onerror="this.onerror=null; this.src='${localFallback}';">
+                            <img src="${safeAvatar}" 
+                                 alt="${safeName}" 
+                                 onerror="this.onerror=null; this.src='${safeFallback}';">
                             <div class="talent-info">
-                                <h2>${emp.Full_name}</h2>
-                                <p>${emp.Role}</p>
+                                <h2>${safeName}</h2>
+                                <p>${safeRole}</p>
                             </div>
                         </div>
                     `;
@@ -206,12 +238,14 @@ class DashboardHandler {
                     // Ensure relative paths from DB point to root
                     if (imgPath.startsWith('Assets') || imgPath.startsWith('algraphybackend')) imgPath = '../'+ imgPath;
                     
+                    const safeImg = escapeDashboardHtml(sanitizeDashboardUrl(imgPath, '../Assets/image/Aura.png'));
+                    const safeProjName = escapeDashboardHtml(proj.Project_name);
                     const containerClass = `img-${['one','two','three','four','five','six'][index] || 'one'}`;
 
                     const itemHtml = `
                         <div class="image-container ${containerClass}">
-                            <img loading="lazy" src="${imgPath}" alt="${proj.Project_name}" style="width:100%; height:100%; object-fit:cover;" />
-                            <div class="overlay"><h3>${proj.Project_name}</h3></div>
+                            <img loading="lazy" src="${safeImg}" alt="${safeProjName}" style="width:100%; height:100%; object-fit:cover;" />
+                            <div class="overlay"><h3>${safeProjName}</h3></div>
                         </div>
                     `;
                     activityContainer.insertAdjacentHTML('beforeend', itemHtml);
@@ -244,13 +278,13 @@ class DashboardHandler {
                     const itemHtml = `
                         <div class="card">
                             <div class="card-user-info">
-                                <div class="lead-avatar">${initial}</div>
-                                <h2>${lead.Client_Name}</h2>
+                                <div class="lead-avatar">${escapeDashboardHtml(initial)}</div>
+                                <h2>${escapeDashboardHtml(lead.Client_Name)}</h2>
                             </div>
-                            <p>${lead.Email_Address || 'No email provided'}</p>
+                            <p>${escapeDashboardHtml(lead.Email_Address || 'No email provided')}</p>
                             <div class="lead-meta">
-                                <span><i class="fa fa-phone"></i> ${lead.Phone_Number || 'N/A'}</span>
-                                <span>${date}</span>
+                                <span><i class="fa fa-phone"></i> ${escapeDashboardHtml(lead.Phone_Number || 'N/A')}</span>
+                                <span>${escapeDashboardHtml(date)}</span>
                             </div>
                         </div>
                     `;
@@ -269,9 +303,4 @@ class DashboardHandler {
  */
 document.addEventListener("DOMContentLoaded", () => {
     const dashboardApp = new DashboardHandler();
-    
-    // Auxiliary UI Enhancements
-    if (typeof CustomCursor === 'function') {
-        
-    }
 });

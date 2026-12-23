@@ -1,3 +1,11 @@
+const escapeStatsHtml = (value) => {
+    const str = value == null ? '' : String(value);
+    const base = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
 class AnalyticsHandler {
     constructor() {
         this.container = document.getElementById('stats-admin-workspace');
@@ -109,17 +117,17 @@ class AnalyticsHandler {
                 <tr>
                     <td>
                         <div style="display:flex; gap:10px; justify-content:center;">
-                            <button class="edit-assignment-btn" data-id="${row.Project_ID}" title="Edit Team Assignments" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-size:1.1rem; transition:0.3s;"><i class="fa fa-pencil-alt"></i></button>
-                            <button class="delete-assignment-btn" data-id="${row.Project_ID}" title="Delete All Logs" style="background:transparent; border:none; color:#ff4d4d; cursor:pointer; font-size:1.1rem; transition:0.3s;"><i class="fa fa-eraser"></i></button>
+                            <button class="edit-assignment-btn" data-id="${escapeStatsHtml(row.Project_ID)}" title="Edit Team Assignments" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-size:1.1rem; transition:0.3s;"><i class="fa fa-pencil-alt"></i></button>
+                            <button class="delete-assignment-btn" data-id="${escapeStatsHtml(row.Project_ID)}" title="Delete All Logs" style="background:transparent; border:none; color:#ff4d4d; cursor:pointer; font-size:1.1rem; transition:0.3s;"><i class="fa fa-eraser"></i></button>
                         </div>
                     </td>
-                    <td class="col-proj">${row.Project_name || 'N/A'}</td>
-                    <td>${row.Company_name || 'AlGraphy Studio (Internal)'}</td>
-                    <td class="col-emp"><i class="fa fa-users" style="margin-right:8px; color:var(--primary);"></i>${emps}</td>
-                    <td class="col-num">${budStr}</td>
-                    <td class="col-num">${rateStr}</td>
-                    <td class="col-num col-hours">${hrStr} hrs</td>
-                    <td class="col-num col-money">${costStr}</td>
+                    <td class="col-proj">${escapeStatsHtml(row.Project_name || 'N/A')}</td>
+                    <td>${escapeStatsHtml(row.Company_name || 'AlGraphy Studio (Internal)')}</td>
+                    <td class="col-emp"><i class="fa fa-users" style="margin-right:8px; color:var(--primary);"></i>${escapeStatsHtml(emps)}</td>
+                    <td class="col-num">${escapeStatsHtml(budStr)}</td>
+                    <td class="col-num">${escapeStatsHtml(rateStr)}</td>
+                    <td class="col-num col-hours">${escapeStatsHtml(hrStr)} hrs</td>
+                    <td class="col-num col-money">${escapeStatsHtml(costStr)}</td>
                 </tr>
             `;
         });
@@ -181,7 +189,7 @@ class AnalyticsHandler {
                         statusMsg.innerText = '';
                     }, 1500);
                 } else {
-                    statusMsg.innerHTML = `<span style="color:red;">Error: ${res.message}</span>`;
+                    statusMsg.innerHTML = `<span style="color:red;">Error: ${escapeStatsHtml(res.message)}</span>`;
                 }
             } catch (err) {
                 console.error(err);
@@ -293,7 +301,7 @@ class AnalyticsHandler {
             const selected = (e.ID == empId) ? 'selected' : '';
             // For editing, we add a hint about the employee's rate
             const rateHint = e.hourly_rate ? ` ($${e.hourly_rate}/h)` : '';
-            empOptions += `<option value="${e.ID}" ${selected}>${e.Full_name}${rateHint}</option>`;
+            empOptions += `<option value="${escapeStatsHtml(e.ID)}" ${selected}>${escapeStatsHtml(e.Full_name)}${escapeStatsHtml(rateHint)}</option>`;
         });
 
         row.innerHTML = `
@@ -301,7 +309,7 @@ class AnalyticsHandler {
                 <select name="employees[]" class="emp-select" required>${empOptions}</select>
             </div>
             <div class="form-group" style="margin-bottom:0; width:80px;">
-                <input type="number" step="0.5" name="hours[]" placeholder="Hrs" value="${hours}" required>
+                <input type="number" step="0.5" name="hours[]" placeholder="Hrs" value="${escapeStatsHtml(hours)}" required>
             </div>
             <button type="button" class="remove-row" style="background:transparent; color:#ff4d4d; border:none; cursor:pointer; font-size: 1.2rem; display:flex; align-items:center; justify-content:center;"><i class="fa fa-minus-circle"></i></button>
         `;
@@ -314,7 +322,7 @@ class AnalyticsHandler {
     }
 
     showError(msg) {
-        this.container.innerHTML = `<div style="color:red; padding:40px; text-align:center;"><i class="fa fa-exclamation-triangle"></i> ${msg}</div>`;
+        this.container.innerHTML = `<div style="color:red; padding:40px; text-align:center;"><i class="fa fa-exclamation-triangle"></i> ${escapeStatsHtml(msg)}</div>`;
     }
 }
 

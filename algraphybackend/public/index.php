@@ -49,7 +49,36 @@ if (getenv('VERCEL') === '1') {
     ini_set('display_errors', '1');
 }
 
-// 3. Persistent Sessions (Database-backed for Vercel)
+// 3. CORS Allowlist & Security Headers (Before Session Handling)
+$allowedOrigins = [
+    'https://al-graphy-website-two.vercel.app',
+    'http://localhost',
+    'http://127.0.0.1',
+];
+$appOrigin = getenv('APP_ORIGIN');
+if ($appOrigin !== false && trim($appOrigin) !== '') {
+    $allowedOrigins[] = rtrim(trim($appOrigin), '/');
+}
+
+$requestOrigin = rtrim(trim($_SERVER['HTTP_ORIGIN'] ?? ''), '/');
+if ($requestOrigin !== '' && in_array($requestOrigin, $allowedOrigins, true)) {
+    header("Access-Control-Allow-Origin: $requestOrigin");
+    header("Access-Control-Allow-Credentials: true");
+    header("Vary: Origin");
+}
+
+header("Content-Type: application/json; charset=UTF-8");
+header("X-Content-Type-Options: nosniff");
+header("Cache-Control: no-store");
+header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
+header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
+// 4. Persistent Session Configuration (Database-backed on Vercel, started lazily)
 if (getenv('VERCEL') === '1') {
     session_set_save_handler(
         function ($savePath, $sessionName) use ($db) { return true; },
@@ -60,19 +89,18 @@ if (getenv('VERCEL') === '1') {
                 $stmt = $pdo->prepare("SELECT data FROM sessions WHERE id = ?");
                 $stmt->execute([$id]);
                 return $stmt->fetchColumn() ?: '';
-            } catch (Exception $e) { return ''; }
+            } catch (\Throwable $e) {
+                error_log("Session read error: " . $e->getMessage());
+                return '';
+            }
         },
         function ($id, $data) use ($db) {
             try {
                 $pdo = $db->connect();
                 $stmt = $pdo->prepare("REPLACE INTO sessions (id, data, timestamp) VALUES (?, ?, ?)");
                 return $stmt->execute([$id, $data, time()]);
-            } catch (Exception $e) {
-                // Auto-fix: try to create table once if missing
-                try {
-                    $pdo = $db->connect();
-                    $pdo->exec("CREATE TABLE IF NOT EXISTS sessions (id VARCHAR(255) NOT NULL PRIMARY KEY, data TEXT NOT NULL, timestamp INT(11) NOT NULL) ENGINE=InnoDB;");
-                } catch (Exception $ex) {}
+            } catch (\Throwable $e) {
+                error_log("Session write error: " . $e->getMessage());
                 return false;
             }
         },
@@ -81,14 +109,20 @@ if (getenv('VERCEL') === '1') {
                 $pdo = $db->connect();
                 $stmt = $pdo->prepare("DELETE FROM sessions WHERE id = ?");
                 return $stmt->execute([$id]);
-            } catch (Exception $e) { return false; }
+            } catch (\Throwable $e) {
+                error_log("Session destroy error: " . $e->getMessage());
+                return false;
+            }
         },
         function ($maxLifetime) use ($db) {
             try {
                 $pdo = $db->connect();
                 $stmt = $pdo->prepare("DELETE FROM sessions WHERE timestamp < ?");
                 return $stmt->execute([time() - $maxLifetime]);
-            } catch (Exception $e) { return false; }
+            } catch (\Throwable $e) {
+                error_log("Session GC error: " . $e->getMessage());
+                return false;
+            }
         }
     );
     session_set_cookie_params(['lifetime' => 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'None']);
@@ -96,264 +130,319 @@ if (getenv('VERCEL') === '1') {
     session_set_cookie_params(['lifetime' => 3600, 'path' => '/algraphy/', 'secure' => false, 'httponly' => true, 'samesite' => 'Lax']);
 }
 
-session_start();
 ob_start();
-
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: " . ($_SERVER['HTTP_ORIGIN'] ?? 'http://localhost')); 
-header("Access-Control-Allow-Credentials: true"); 
-header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { exit; }
 
 use AlGraphy\Controllers\AuthController;
 use AlGraphy\Controllers\ApiController;
 use AlGraphy\Controllers\ClientAuthController;
 
-// Resolve the request URI
-$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-
-// 4. Main Routing Logic
-if (strpos($uri, '/test-db') !== false) {
-    // Health check endpoint for DB connectivity
-    $db->connect();
-    echo json_encode(["status" => "success", "message" => "Database Connected!"]);
-
-} elseif (strpos($uri, '/login') !== false) {
-    // Professional/Employee login
-    $auth = new AuthController($db);
-    $auth->login();
-
-} elseif (strpos($uri, '/logout') !== false) {
-    // Session termination
-    $auth = new AuthController($db);
-    $auth->logout();
-
-} elseif (strpos($uri, '/api/reports/financials') !== false) {
-    // Master Financial Report query results
-    $api = new ApiController($db);
-    $api->getFinancials();
-
-} elseif (strpos($uri, '/api/client/login') !== false) {
-    // Client-specific login
-    $clientAuth = new ClientAuthController($db);
-    $clientAuth->login();
-
-} elseif (strpos($uri, '/api/client/signup') !== false) {
-    // Client-specific registration
-    $clientAuth = new ClientAuthController($db);
-    $clientAuth->signup();
-
-} elseif (strpos($uri, '/api/client/profile/update') !== false) {
-    // Profile update routing for both Employees and Clients
-    if (session_status() === PHP_SESSION_NONE) session_start();
-    
-    if (isset($_SESSION['user_id'])) {
-        $api = new ApiController($db);
-        $api->updateProfile();
-    } else {
-        $clientAuth = new ClientAuthController($db);
-        $clientAuth->updateProfile();
-    }
-
-} elseif (strpos($uri, '/api/client/profile') !== false) {
-    // Unified Profile retrieval logic
-    if (session_status() === PHP_SESSION_NONE) session_start();
-    
-    if (isset($_SESSION['user_id'])) {
-        // Retrieve internal employee profile data
-        $stmt = $db->connect()->prepare("SELECT Full_name as full_name, Email as email, Role as role, profile_pic FROM employees WHERE ID = ?");
-        $stmt->execute([$_SESSION['user_id']]);
-        $user = $stmt->fetch();
-        
-        if ($user) {
-            $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http");
-            $host = $_SERVER['HTTP_HOST'];
-            $baseUrl = "$protocol://$host";
-            
-            // Clean logic for production
-            // Clean Cloudinary-friendly logic
-            $pic = $user['profile_pic'];
-            $defaultAvatar = "https://res.cloudinary.com/virgvitp/image/upload/v1776688393/izxyozx3bjl3tmeoh4np.jpg";
-
-            if ($pic && (strpos($pic, 'http') !== false || strpos($pic, 'res.cloudinary.com') !== false)) {
-                // It's a cloud URL, just ensure it's HTTPS
-                $fullImagePath = str_replace('http://', 'https://', $pic);
-            } else {
-                // It's a legacy local path or empty, use the Cloudinary default
-                $fullImagePath = $defaultAvatar;
-            }
-
-            echo json_encode([
-                "status" => "success",
-                "user" => [
-                    "full_name" => $user['full_name'],
-                    "email" => $user['email'],
-                    "role" => $user['role'],
-                    "profile_image" => $fullImagePath
-                ]
-            ]);
-        } else {
-            http_response_code(404);
-            echo json_encode(["status" => "error", "message" => "Employee not found."]);
-        }
-    } else {
-        // Delegate to Client Controller for guest/user profiles
-        $clientAuth = new ClientAuthController($db);
-        $clientAuth->getProfile();
-    }
-} elseif (strpos($uri, '/api/site/hero/update') !== false) {
-    // Protected endpoint to update site hero content
-    $api = new ApiController($db);
-    $api->updateHero();
-
-} elseif (strpos($uri, '/api/services/category/update') !== false) {
-    // NEW: Update service category (The Section Tab)
-    $api = new ApiController($db);
-    $api->updateCategory();
-
-} elseif (strpos($uri, '/api/services/category/add') !== false) {
-    $api = new ApiController($db);
-    $api->addCategory();
-
-} elseif (strpos($uri, '/api/services/category/delete') !== false) {
-    $api = new ApiController($db);
-    $api->deleteCategory();
-
-} elseif (strpos($uri, '/api/site/hero') !== false) {
-    // Endpoint to retrieve site hero content
-    $api = new ApiController($db);
-    $api->getHero();
-
-} elseif (strpos($uri, '/api/services/add') !== false) {
-    $api = new ApiController($db);
-    $api->addService();
-
-} elseif (strpos($uri, '/api/services/delete') !== false) {
-    $api = new ApiController($db);
-    $api->deleteService();
-
-} elseif (strpos($uri, '/api/services/update') !== false) {
-    // NEW: Update service card details and GIF
-    $api = new ApiController($db);
-    $api->updateService();
-
-} elseif (strpos($uri, '/api/projects/update') !== false) {
-    $api = new ApiController($db);
-    $api->updateProject();
-
-} elseif (strpos($uri, '/api/projects/delete') !== false) {
-    $api = new ApiController($db);
-    $api->deleteProject();
-
-} elseif (strpos($uri, '/api/projects/add') !== false) {
-    $api = new ApiController($db);
-    $api->addProject();
-
-} elseif (strpos($uri, '/api/projects/settings/update') !== false) {
-    $api = new ApiController($db);
-    $api->updateProjectSettings();
-
-} elseif (strpos($uri, '/api/projects/stats') !== false) {
-    $api = new ApiController($db);
-    $api->getProjectStats();
-
-} elseif (strpos($uri, '/api/projects/recent') !== false) {
-    $api = new ApiController($db);
-    $api->getRecentProjects();
-
-} elseif (strpos($uri, '/api/projects/data') !== false) {
-    $api = new ApiController($db);
-    $api->getProjectsData();
-
-} elseif (strpos($uri, '/api/services/data') !== false) {
-    // NEW: Get categories and services
-    $api = new ApiController($db);
-    $api->getServicesData();
-
-} elseif (strpos($uri, '/api/clients/data') !== false) {
-    $api = new ApiController($db);
-    $api->getClientsData();
-
-} elseif (strpos($uri, '/api/clients/add') !== false) {
-    $api = new ApiController($db);
-    $api->addClient();
-
-} elseif (strpos($uri, '/api/clients/update') !== false) {
-    $api = new ApiController($db);
-    $api->updateClient();
-
-} elseif (strpos($uri, '/api/clients/delete') !== false) {
-    $api = new ApiController($db);
-    $api->deleteClient();
-
-// Employees Endpoints
-} elseif (strpos($uri, '/api/employees/data') !== false) {
-    $api = new ApiController($db);
-    $api->getEmployeesData();
-
-} elseif (strpos($uri, '/api/employees/add') !== false) {
-    $api = new ApiController($db);
-    $api->addEmployee();
-
-} elseif (strpos($uri, '/api/employees/update') !== false) {
-    $api = new ApiController($db);
-    $api->updateEmployee();
-
-} elseif (strpos($uri, '/api/employees/delete') !== false) {
-    $api = new ApiController($db);
-    $api->deleteEmployee();
-
-} elseif (strpos($uri, '/api/leads/data') !== false) {
-    $api = new ApiController($db);
-    $api->getLeads();
-
-} elseif (strpos($uri, '/api/leads/status') !== false) {
-    $api = new ApiController($db);
-    $api->updateLeadStatus();
-
-} elseif (strpos($uri, '/api/leads/submit') !== false) {
-    $api = new ApiController($db);
-    $api->submitLead();
-
-} elseif (strpos($uri, '/api/stats/assignments/delete') !== false) {
-    $api = new ApiController($db);
-    $api->deleteAssignments();
-
-} elseif (strpos($uri, '/api/stats/assignments/get') !== false) {
-    $api = new ApiController($db);
-    $api->getProjectAssignments();
-
-} elseif (strpos($uri, '/api/stats/assign') !== false) {
-    $api = new ApiController($db);
-    $api->logAssignment();
-
-} elseif (strpos($uri, '/api/stats/master') !== false) {
-    $api = new ApiController($db);
-    $api->getStatsMaster();
-
-} elseif (strpos($uri, '/api/site/footer/data') !== false) {
-    $api = new ApiController($db);
-    $api->getFooterData();
-
-} elseif (strpos($uri, '/api/site/footer/add') !== false) {
-    $api = new ApiController($db);
-    $api->addFooterLink();
-
-} elseif (strpos($uri, '/api/site/footer/update') !== false) {
-    $api = new ApiController($db);
-    $api->updateFooterLink();
-
-} elseif (strpos($uri, '/api/site/footer/delete') !== false) {
-    $api = new ApiController($db);
-    $api->deleteFooterLink();
-
+// Resolve and canonicalize the request route (works on both Vercel /api/* and XAMPP /algraphy/.../api/*)
+$rawPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$rawPath = rtrim($rawPath, '/') ?: '/';
+if (preg_match('#(/api/.*)$#', $rawPath, $matches)) {
+    $route = $matches[1];
+} elseif (preg_match('#(/(?:login|logout|test-db))$#', $rawPath, $matches)) {
+    $route = $matches[1];
 } else {
-    // Fallback for undefined routes
-    http_response_code(404);
-    echo json_encode(["status" => "error", "message" => "Route not found."]);
+    $route = $rawPath;
 }
 
-// 5. Output Buffering Flush
-ob_end_flush();
+// Stateless public GET routes skip session_start() to avoid unnecessary DB session round-trips
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$statelessPublicGetRoutes = [
+    '/api/site/hero',
+    '/api/services/data',
+    '/api/site/footer/data',
+];
+$isStatelessPublicGet = ($method === 'GET' && in_array($route, $statelessPublicGetRoutes, true));
+
+if (!$isStatelessPublicGet && session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// 5. Main Routing Logic (Global error boundary)
+try {
+    switch ($route) {
+        case '/test-db':
+        case '/api/test-db':
+            if (!isset($_SESSION['user_id'])) {
+                http_response_code(401);
+                echo json_encode(["status" => "error", "message" => "Unauthorized access."]);
+                break;
+            }
+            $db->connect();
+            echo json_encode(["status" => "success", "message" => "Database Connected!"]);
+            break;
+
+        // Client routes matched explicitly (never shadowed by /login)
+        case '/api/client/login':
+            $clientAuth = new ClientAuthController($db);
+            $clientAuth->login();
+            break;
+
+        case '/api/client/signup':
+            $clientAuth = new ClientAuthController($db);
+            $clientAuth->signup();
+            break;
+
+        case '/api/client/profile/update':
+            if (isset($_SESSION['user_id'])) {
+                $api = new ApiController($db);
+                $api->updateProfile();
+            } else {
+                $clientAuth = new ClientAuthController($db);
+                $clientAuth->updateProfile();
+            }
+            break;
+
+        case '/api/client/profile':
+            if (isset($_SESSION['user_id'])) {
+                $stmt = $db->connect()->prepare("SELECT Full_name as full_name, Email as email, Role as role, profile_pic FROM employees WHERE ID = ?");
+                $stmt->execute([$_SESSION['user_id']]);
+                $user = $stmt->fetch();
+
+                if ($user) {
+                    $pic = $user['profile_pic'];
+                    $defaultAvatar = "https://res.cloudinary.com/virgvitp/image/upload/v1776688393/izxyozx3bjl3tmeoh4np.jpg";
+
+                    if ($pic && (strpos($pic, 'http://') === 0 || strpos($pic, 'https://') === 0 || strpos($pic, 'res.cloudinary.com') !== false)) {
+                        $fullImagePath = preg_replace('#^http://#i', 'https://', $pic);
+                    } else {
+                        $fullImagePath = $defaultAvatar;
+                    }
+
+                    echo json_encode([
+                        "status" => "success",
+                        "user" => [
+                            "full_name" => $user['full_name'],
+                            "email" => $user['email'],
+                            "role" => $user['role'],
+                            "profile_image" => $fullImagePath
+                        ]
+                    ]);
+                } else {
+                    http_response_code(404);
+                    echo json_encode(["status" => "error", "message" => "Employee not found."]);
+                }
+            } else {
+                $clientAuth = new ClientAuthController($db);
+                $clientAuth->getProfile();
+            }
+            break;
+
+        case '/login':
+        case '/api/login':
+            $auth = new AuthController($db);
+            $auth->login();
+            break;
+
+        case '/logout':
+        case '/api/logout':
+            $auth = new AuthController($db);
+            $auth->logout();
+            break;
+
+        case '/api/reports/financials':
+            $api = new ApiController($db);
+            $api->getFinancials();
+            break;
+
+        case '/api/site/hero/update':
+            $api = new ApiController($db);
+            $api->updateHero();
+            break;
+
+        case '/api/site/hero':
+            $api = new ApiController($db);
+            $api->getHero();
+            break;
+
+        case '/api/services/category/update':
+            $api = new ApiController($db);
+            $api->updateCategory();
+            break;
+
+        case '/api/services/category/add':
+            $api = new ApiController($db);
+            $api->addCategory();
+            break;
+
+        case '/api/services/category/delete':
+            $api = new ApiController($db);
+            $api->deleteCategory();
+            break;
+
+        case '/api/services/add':
+            $api = new ApiController($db);
+            $api->addService();
+            break;
+
+        case '/api/services/delete':
+            $api = new ApiController($db);
+            $api->deleteService();
+            break;
+
+        case '/api/services/update':
+            $api = new ApiController($db);
+            $api->updateService();
+            break;
+
+        case '/api/services/data':
+            $api = new ApiController($db);
+            $api->getServicesData();
+            break;
+
+        case '/api/projects/update':
+            $api = new ApiController($db);
+            $api->updateProject();
+            break;
+
+        case '/api/projects/delete':
+            $api = new ApiController($db);
+            $api->deleteProject();
+            break;
+
+        case '/api/projects/add':
+            $api = new ApiController($db);
+            $api->addProject();
+            break;
+
+        case '/api/projects/settings/update':
+            $api = new ApiController($db);
+            $api->updateProjectSettings();
+            break;
+
+        case '/api/projects/stats':
+            $api = new ApiController($db);
+            $api->getProjectStats();
+            break;
+
+        case '/api/projects/recent':
+            $api = new ApiController($db);
+            $api->getRecentProjects();
+            break;
+
+        case '/api/projects/data':
+            $api = new ApiController($db);
+            $api->getProjectsData();
+            break;
+
+        case '/api/clients/data':
+            $api = new ApiController($db);
+            $api->getClientsData();
+            break;
+
+        case '/api/clients/add':
+            $api = new ApiController($db);
+            $api->addClient();
+            break;
+
+        case '/api/clients/update':
+            $api = new ApiController($db);
+            $api->updateClient();
+            break;
+
+        case '/api/clients/delete':
+            $api = new ApiController($db);
+            $api->deleteClient();
+            break;
+
+        case '/api/employees/data':
+            $api = new ApiController($db);
+            $api->getEmployeesData();
+            break;
+
+        case '/api/employees/add':
+            $api = new ApiController($db);
+            $api->addEmployee();
+            break;
+
+        case '/api/employees/update':
+            $api = new ApiController($db);
+            $api->updateEmployee();
+            break;
+
+        case '/api/employees/delete':
+            $api = new ApiController($db);
+            $api->deleteEmployee();
+            break;
+
+        case '/api/leads/data':
+            $api = new ApiController($db);
+            $api->getLeads();
+            break;
+
+        case '/api/leads/status':
+            $api = new ApiController($db);
+            $api->updateLeadStatus();
+            break;
+
+        case '/api/leads/submit':
+            $api = new ApiController($db);
+            $api->submitLead();
+            break;
+
+        case '/api/stats/assignments/delete':
+            $api = new ApiController($db);
+            $api->deleteAssignments();
+            break;
+
+        case '/api/stats/assignments/get':
+            $api = new ApiController($db);
+            $api->getProjectAssignments();
+            break;
+
+        case '/api/stats/assign':
+            $api = new ApiController($db);
+            $api->logAssignment();
+            break;
+
+        case '/api/stats/master':
+            $api = new ApiController($db);
+            $api->getStatsMaster();
+            break;
+
+        case '/api/site/footer/data':
+            $api = new ApiController($db);
+            $api->getFooterData();
+            break;
+
+        case '/api/site/footer/add':
+            $api = new ApiController($db);
+            $api->addFooterLink();
+            break;
+
+        case '/api/site/footer/update':
+            $api = new ApiController($db);
+            $api->updateFooterLink();
+            break;
+
+        case '/api/site/footer/delete':
+            $api = new ApiController($db);
+            $api->deleteFooterLink();
+            break;
+
+        default:
+            http_response_code(404);
+            echo json_encode(["status" => "error", "message" => "Route not found."]);
+            break;
+    }
+} catch (\Throwable $e) {
+    error_log("Unhandled API Error: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    if (!headers_sent()) {
+        header("Content-Type: application/json; charset=UTF-8");
+        header("X-Content-Type-Options: nosniff");
+        header("Cache-Control: no-store");
+        http_response_code(500);
+    }
+    echo json_encode(["status" => "error", "message" => "Internal Server Error"]);
+    exit;
+}
+
+// 6. Output Buffering Flush
+if (ob_get_level() > 0) {
+    ob_end_flush();
+}

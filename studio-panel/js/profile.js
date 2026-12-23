@@ -12,6 +12,14 @@
  * @class ProfileHandler
  */
 
+const escapeProfileHtml = (value) => {
+    const str = value == null ? '' : String(value);
+    const base = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
 class ProfileHandler {
     /**
      * 1. Interface & Component Initialization
@@ -50,32 +58,49 @@ class ProfileHandler {
      * Loads the authenticated user's profile from the API into the form fields.
      */
     async fetchProfileData() {
-        const data = await APIService.getProfile();
-        
-        if (data.status === 'success') {
+        if (!window.algraphyAuthPromise) {
+            window.algraphyAuthPromise = APIService.getProfile();
+        }
+        const data = await window.algraphyAuthPromise;
+
+        if (data && data.status === 'success' && data.user) {
+            const isEmployee = typeof data.user.role === 'string' && data.user.role.trim().length > 0;
+
             // Hydrate text fields
-            document.getElementById("profileName").value = data.user.full_name;
-            document.getElementById("profileEmail").value = data.user.email;
-            
+            document.getElementById("profileName").value = data.user.full_name || '';
+            document.getElementById("profileEmail").value = data.user.email || '';
+
             // Sync header UI elements
             const headerName = document.getElementById("headerUserName");
-            if (headerName) headerName.innerText = data.user.full_name;
-            
+            if (headerName) headerName.innerText = data.user.full_name || '';
+
             const headerRole = document.getElementById("headerUserRole");
-            if (headerRole) headerRole.innerText = data.user.role || 'AlGraphy Employee';
+            if (headerRole) headerRole.innerText = isEmployee ? data.user.role : 'AlGraphy Client';
 
             // Sync avatar image
             if (data.user.profile_image) {
                 let imgPath = data.user.profile_image;
                 // Fix path if it starts with Assets or algraphybackend but doesn't have parent jump
                 if (imgPath.startsWith('Assets') || imgPath.startsWith('algraphybackend')) {
-                    imgPath = '../'+ imgPath;
+                    imgPath = '../' + imgPath;
                 }
-                this.avatarImg.src = imgPath;
+                if (!/^(?:javascript|vbscript):/i.test(imgPath)) {
+                    this.avatarImg.src = imgPath;
+                }
+            }
+
+            // Only initialize Footer Management controls for employees
+            if (isEmployee) {
+                const footerSection = document.querySelector('.footer-management-section');
+                if (footerSection) footerSection.classList.remove('hidden');
+                if (!footerMgr) {
+                    footerMgr = new FooterManager();
+                }
             }
         } else {
+            try { localStorage.removeItem('algraphy_logged_in'); } catch (e) {}
             // Redirect to authentication if session is invalid
-            window.location.href = "../auth";
+            window.location.replace("../auth");
         }
     }
 
@@ -167,7 +192,7 @@ class ProfileHandler {
     displayStatus(response) {
         this.msgElement.classList.remove('error', 'success');
         this.msgElement.classList.add(response.status === 'success' ? 'success' : 'error');
-        this.msgElement.innerHTML = response.message;
+        this.msgElement.textContent = response.message || '';
     }
 }
 
@@ -235,18 +260,20 @@ class FooterManager {
 
                 card.innerHTML = `
                     <div class="link-details">
-                        <h4>${link.title}</h4>
-                        <p>${link.url || 'No destination link set'}</p>
+                        <h4>${escapeProfileHtml(link.title)}</h4>
+                        <p>${escapeProfileHtml(link.url || 'No destination link set')}</p>
                     </div>
                     <div class="link-actions">
-                        <button class="action-btn edit" onclick="footerMgr.openModal(${link.id})" title="Edit Architecture">
+                        <button class="action-btn edit" type="button" title="Edit Architecture">
                             <i class="fa fa-edit"></i>
                         </button>
-                        <button class="action-btn delete" onclick="footerMgr.handleDelete(${link.id})" title="Remove Pillar">
+                        <button class="action-btn delete" type="button" title="Remove Pillar">
                             <i class="fa fa-trash"></i>
                         </button>
                     </div>
                 `;
+                card.querySelector('.action-btn.edit').addEventListener('click', () => this.openModal(link.id));
+                card.querySelector('.action-btn.delete').addEventListener('click', () => this.handleDelete(link.id));
                 this.workspace.appendChild(card);
             });
         });
@@ -301,11 +328,10 @@ class FooterManager {
 }
 
 // Global Application Initialization
-let footerMgr;
+let footerMgr = null;
 document.addEventListener("DOMContentLoaded", () => {
     const profileApp = new ProfileHandler();
-    footerMgr = new FooterManager();
-    
+
     if (typeof ThemeAnimator !== 'undefined') {
         new ThemeAnimator();
     }

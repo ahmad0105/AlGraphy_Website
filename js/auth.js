@@ -71,9 +71,11 @@ class AuthHandler {
 
         const isLogin = type === 'login';
 
-        // Toggle active classes for CSS animations
+        // Toggle active classes and ARIA state for tab switching
         this.tabs.loginBtn.classList.toggle('active', isLogin);
         this.tabs.signupBtn.classList.toggle('active', !isLogin);
+        this.tabs.loginBtn.setAttribute('aria-selected', String(isLogin));
+        this.tabs.signupBtn.setAttribute('aria-selected', String(!isLogin));
         this.tabs.loginSec.classList.toggle('active', isLogin);
         this.tabs.signupSec.classList.toggle('active', !isLogin);
     }
@@ -122,8 +124,10 @@ class AuthHandler {
         this.displayStatus(msgElement, data);
 
         if (data.status === 'success') {
-            // Determine dynamic redirection target (Clean URLs enabled)
-            const targetPage = data.isClient ? "studio-panel/profile" : "studio-panel";
+            // Mark non-sensitive login hint flag so homepage can check session without 401s for guests
+            try { localStorage.setItem('algraphy_logged_in', '1'); } catch (_) {}
+            // Determine dynamic redirection target (employees -> studio-panel/, clients -> studio-panel/profile)
+            const targetPage = data.isClient ? "studio-panel/profile" : "studio-panel/";
             setTimeout(() => window.location.href = targetPage, 1000);
         }
 
@@ -142,6 +146,7 @@ class AuthHandler {
         const msgElement = document.getElementById("signupMsg");
         const submitBtn = this.signupForm.querySelector(".submit-btn");
 
+        const originalBtnText = submitBtn.value;
         submitBtn.value = "CREATING...";
 
         const formData = new FormData();
@@ -159,12 +164,12 @@ class AuthHandler {
                     this.showTab('login');
                     document.getElementById('loginEmail').value = email;
                 } else {
-                    window.location.href = "login.html";
+                    window.location.href = "auth";
                 }
             }, 1500);
         }
 
-        submitBtn.value = "SIGN UP";
+        submitBtn.value = originalBtnText;
     }
 
     /**
@@ -178,18 +183,22 @@ class AuthHandler {
         const statusClass = response.isSystemError ? 'system-error' : (response.status === 'success' ? 'success' : 'error');
         msgElement.classList.add(statusClass);
 
+        const safeMessage = (typeof Utils !== 'undefined' && Utils.escapeHTML)
+            ? Utils.escapeHTML(String(response.message ?? ''))
+            : String(response.message ?? '');
+
         if (response.isSystemError) {
-            msgElement.innerHTML = `<i class="fa fa-triangle-exclamation"></i> <b>System Alert:</b> ${response.message}`;
+            msgElement.innerHTML = `<i class="fa fa-triangle-exclamation"></i> <b>System Alert:</b> ${safeMessage}`;
         } else {
-            msgElement.innerHTML = response.message;
+            msgElement.textContent = response.message ?? '';
         }
     }
 }
 
 // Global Application Initialization
 document.addEventListener("DOMContentLoaded", () => {
-    const authApp = new AuthHandler();
-    // Supporting UI classes for visual flair
-    const appCursor = new CustomCursor();
-    const themeAnimator = new ThemeAnimator();
+    new AuthHandler();
+    if (typeof ThemeAnimator === 'function') {
+        new ThemeAnimator();
+    }
 });

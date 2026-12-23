@@ -3,6 +3,20 @@
  * Orchestrates portfolio CRUD operations and section synchronization.
  */
 
+const escapeProjectHtml = (value) => {
+    const str = value == null ? '' : String(value);
+    const base = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
+const sanitizeProjectUrl = (url, fallback = '../Assets/image/Aura.png') => {
+    const str = url == null ? '' : String(url).trim();
+    if (!str || /^(?:javascript|vbscript|data):/i.test(str)) return fallback;
+    return str;
+};
+
 let allClients = [];
 
 window.fetchAndRenderProjects = async function () {
@@ -78,20 +92,23 @@ function renderProjectsAdmin(projects, container) {
         }
 
         const budgetStr = proj.Budget ? `$${parseFloat(proj.Budget).toLocaleString()}` : '-';
+        const safeImg = escapeProjectHtml(sanitizeProjectUrl(imgPath));
+        const statusValue = proj.Status || 'Planning';
+        const statusClass = `status-${String(statusValue).toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
 
         card.innerHTML = `
-            <img src="${imgPath}" class="proj-preview" alt="${proj.Project_name || ''}">
+            <img src="${safeImg}" class="proj-preview" alt="${escapeProjectHtml(proj.Project_name || '')}">
             <div class="proj-info">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                   <span class="proj-tags">#${index + 1} | ${proj.Service_Category || 'General'}</span>
-                   <span class="proj-status-tag status-${(proj.Status || 'Planning').toLowerCase()}">${proj.Status || 'Planning'}</span>
+                   <span class="proj-tags">#${index + 1} | ${escapeProjectHtml(proj.Service_Category || 'General')}</span>
+                   <span class="proj-status-tag ${statusClass}">${escapeProjectHtml(statusValue)}</span>
                 </div>
-                <h3>${proj.Project_name || 'Untitled Project'}</h3>
-                <p class="proj-desc">${proj.Description || 'No overview provided.'}</p>
+                <h3>${escapeProjectHtml(proj.Project_name || 'Untitled Project')}</h3>
+                <p class="proj-desc">${escapeProjectHtml(proj.Description || 'No overview provided.')}</p>
                 
                 <div style="margin-top:10px; font-size:0.85rem; color:var(--text-muted); display:flex; gap:15px;">
-                    <span><i class="fa fa-wallet"></i> ${budgetStr}</span>
-                    <span><i class="fa fa-calendar-alt"></i> ${proj.Start_Date || 'N/A'}</span>
+                    <span><i class="fa fa-wallet"></i> ${escapeProjectHtml(budgetStr)}</span>
+                    <span><i class="fa fa-calendar-alt"></i> ${escapeProjectHtml(proj.Start_Date || 'N/A')}</span>
                 </div>
 
                 <div class="card-actions">
@@ -245,7 +262,6 @@ document.getElementById('closeProjModal')?.addEventListener('click', () => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    if (typeof CustomCursor === 'function')  // Redundant ;
-        window.fetchAndRenderProjects();
+    window.fetchAndRenderProjects();
     console.log("Projects Management Module: Active");
 });

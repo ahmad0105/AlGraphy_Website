@@ -35,9 +35,48 @@ class ApiController extends BaseController
      */
     public function __construct(private Database $database) {}
 
+    /**
+     * Helper: Validates service image/GIF upload constraints (Size / MIME).
+     * Allows JPG, PNG, WebP, and GIF (used by animated service cards).
+     */
+    private function validateServiceImageUpload(array $file, int $maxMb = 5): ?string
+    {
+        $maxSizeBytes = $maxMb * 1024 * 1024;
+        if (($file['size'] ?? 0) > $maxSizeBytes) {
+            return "File is too large. Max allowed is {$maxMb}MB.";
+        }
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $finfo->file($file['tmp_name']);
+        $allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+        if (!in_array($mimeType, $allowedMimeTypes, true)) {
+            return "Invalid file type. Only JPG, PNG, WebP, and GIF are allowed.";
+        }
+
+        return null;
+    }
+
+    /**
+     * Helper: Safely maps an uploaded image's verified MIME type to a file extension.
+     */
+    private function getImageExtension(string $tmpPath): string
+    {
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        return match ($finfo->file($tmpPath)) {
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            'image/webp' => 'webp',
+            'image/gif'  => 'gif',
+            default      => 'png'
+        };
+    }
+
     /* --- 3. Employee Management (Existing) --- */
     public function getEmployees(): void
     {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
         $stmt = $pdo->query("SELECT id, full_name, role, email FROM employees");
         $employees = $stmt->fetchAll();
@@ -48,6 +87,8 @@ class ApiController extends BaseController
     /* --- 4. Financial Reporting (Existing) --- */
     public function getFinancials(): void
     {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
         $stmt = $pdo->query("SELECT id, month, revenue, expenses FROM financials");
         $financials = $stmt->fetchAll();
@@ -58,11 +99,7 @@ class ApiController extends BaseController
     /* --- 5. Profile Management (Existing) --- */
     public function updateProfile(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        
-        if (!isset($_SESSION['user_id'])) {
-            $this->sendJson(["error" => "Unauthorized access. Please login first."], 401);
-        }
+        $this->requireEmployeeAuth();
 
         $fullName = trim($_POST['full_name'] ?? '');
         $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
@@ -74,36 +111,19 @@ class ApiController extends BaseController
 
         $profilePicPath = null;
 
-        // Secure File Upload using ValidationTrait logic inspiration
+        // Secure File Upload using ValidationTrait
         if (isset($_FILES['profile_image']) && $_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
             $error = $this->validateImageUpload($_FILES['profile_image'], 5);
             if ($error) {
                 $this->sendJson(["error" => $error], 400);
             }
 
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $mimeType = $finfo->file($_FILES['profile_image']['tmp_name']);
-            
-            $extension = match ($mimeType) {
-                'image/jpeg' => 'jpg',
-                'image/png'  => 'png',
-                'image/webp' => 'webp',
-                default => 'png'
-            };
-
-            
-            // NEW: Upload to Cloudinary direct from tmp_name
+            // Upload directly to Cloudinary from tmp_name
             $cloudUrl = $this->uploadToCloudinary($_FILES['profile_image']['tmp_name'], 'profiles');
-            if ($cloudUrl) {
-                $profilePicPath = $cloudUrl;
+            if (!$cloudUrl) {
+                $this->sendJson(["status" => "error", "error" => "Failed to upload profile image."], 500);
             }
-        }
-
-        if (isset($_FILES['avatar']) && $_FILES['avatar']['error'] === UPLOAD_ERR_OK) {
-            $cloudUrl = $this->uploadToCloudinary($_FILES['avatar']['tmp_name'], 'team');
-            if ($cloudUrl) {
-                $avatar = $cloudUrl;
-            }
+            $profilePicPath = $cloudUrl;
         }
 
         $pdo = $this->database->connect();
@@ -141,10 +161,7 @@ class ApiController extends BaseController
 
     public function updateHero(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) {
-            $this->sendJson(["error" => "Unauthorized access. Please login first."], 401);
-        }
+        $this->requireEmployeeAuth();
 
         $subtitle = trim($_POST['subtitle'] ?? '');
         $title = trim($_POST['title'] ?? '');
@@ -155,17 +172,25 @@ class ApiController extends BaseController
         $videoFields = ['hero_bg_video' => 'bg_video_url', 'showreel_video' => 'showreel_video_url'];
 
         foreach ($videoFields as $fileKey => $dbColumn) {
-            // Priority 1: Direct URL from frontend (Cloudinary Direct Upload)
+            // Priority 1: Direct URL from frontend (validated HTTPS Cloudinary URL only)
             $directUrlKey = $fileKey . '_url_direct';
             if (!empty($_POST[$directUrlKey])) {
+                $directUrl = trim((string)$_POST[$directUrlKey]);
+                if (!$this->isValidCloudinaryUrl($directUrl)) {
+                    $this->sendJson(["status" => "error", "error" => "Invalid media URL. Only HTTPS Cloudinary URLs are allowed.", "message" => "Invalid media URL. Only HTTPS Cloudinary URLs are allowed."], 400);
+                }
                 $updates[] = "$dbColumn = ?";
-                $params[] = $_POST[$directUrlKey];
+                $params[] = $directUrl;
                 continue;
             }
 
             // Priority 2: Traditional File Upload (Serverless Friendly)
             if (isset($_FILES[$fileKey]) && $_FILES[$fileKey]['error'] === UPLOAD_ERR_OK) {
-                // NEW: Upload DIRECTLY from tmp_name to Cloudinary to bypass Vercel FS issues
+                $finfo = new \finfo(FILEINFO_MIME_TYPE);
+                $mimeType = $finfo->file($_FILES[$fileKey]['tmp_name']);
+                if (strpos((string)$mimeType, 'video/') !== 0) {
+                    $this->sendJson(["status" => "error", "error" => "Invalid video file type.", "message" => "Invalid video file type."], 400);
+                }
                 $cloudUrl = $this->uploadToCloudinary($_FILES[$fileKey]['tmp_name'], 'hero_videos');
                 if ($cloudUrl) {
                     $updates[] = "$dbColumn = ?";
@@ -216,10 +241,7 @@ class ApiController extends BaseController
      */
     public function updateCategory(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) {
-            $this->sendJson(["error" => "Unauthorized access login required"], 401);
-        }
+        $this->requireEmployeeAuth();
 
         $id = (int)($_POST['id'] ?? 0);
         $name = filter_var($_POST['name'] ?? '', FILTER_SANITIZE_SPECIAL_CHARS);
@@ -240,10 +262,7 @@ class ApiController extends BaseController
 
     public function addCategory(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) {
-            $this->sendJson(["error" => "Unauthorized"], 401);
-        }
+        $this->requireEmployeeAuth();
 
         $name = trim($_POST['name'] ?? '');
         if (empty($name)) {
@@ -271,10 +290,7 @@ class ApiController extends BaseController
 
     public function deleteCategory(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) {
-            $this->sendJson(["error" => "Unauthorized"], 401);
-        }
+        $this->requireEmployeeAuth();
 
         $id = (int)($_POST['id'] ?? 0);
         if (!$id) {
@@ -295,16 +311,14 @@ class ApiController extends BaseController
             $this->sendJson(["status" => "success", "message" => "Section and associated services deleted"]);
         } catch (\Exception $e) {
             $pdo->rollBack();
-            $this->sendJson(["error" => "Delete failed: " . $e->getMessage()], 500);
+            error_log("deleteCategory error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "error" => "Delete failed."], 500);
         }
     }
 
     public function addService(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) {
-            $this->sendJson(["error" => "Unauthorized access login required"], 401);
-        }
+        $this->requireEmployeeAuth();
 
         $categoryId = (int)($_POST['category_id'] ?? 0);
         if (!$categoryId) $this->sendJson(["error" => "Missing category ID"], 400);
@@ -336,7 +350,10 @@ class ApiController extends BaseController
         $imageUrl = 'Assets/GIF/strategy.gif'; // Default
         
         if (isset($_FILES['service_image']) && $_FILES['service_image']['error'] === UPLOAD_ERR_OK) {
-            // NEW: Upload direct to Cloudinary
+            $error = $this->validateServiceImageUpload($_FILES['service_image'], 5);
+            if ($error !== null) {
+                $this->sendJson(["status" => "error", "error" => $error, "message" => $error], 400);
+            }
             $cloudUrl = $this->uploadToCloudinary($_FILES['service_image']['tmp_name'], 'services');
             if ($cloudUrl) {
                 $imageUrl = $cloudUrl;
@@ -355,10 +372,7 @@ class ApiController extends BaseController
 
     public function deleteService(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) {
-            $this->sendJson(["error" => "Unauthorized"], 401);
-        }
+        $this->requireEmployeeAuth();
 
         $id = (int)($_POST['id'] ?? 0);
         if (!$id) {
@@ -377,10 +391,7 @@ class ApiController extends BaseController
 
     public function updateService(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) {
-            $this->sendJson(["error" => "Unauthorized access login required"], 401);
-        }
+        $this->requireEmployeeAuth();
 
         $id = (int)($_POST['id'] ?? 0);
         if (!$id) $this->sendJson(["error" => "Missing service ID"], 400);
@@ -405,20 +416,16 @@ class ApiController extends BaseController
         ];
         $params = [$title, $desc, $price, $duration, $includes, $tech];
 
-        // Handle Image Upload
+        // Handle Image / GIF Upload
         if (isset($_FILES['service_image']) && $_FILES['service_image']['error'] === UPLOAD_ERR_OK) {
+            $error = $this->validateServiceImageUpload($_FILES['service_image'], 5);
+            if ($error !== null) {
+                $this->sendJson(["status" => "error", "error" => $error, "message" => $error], 400);
+            }
             $cloudUrl = $this->uploadToCloudinary($_FILES['service_image']['tmp_name'], 'services');
             if ($cloudUrl) {
                 $updates[] = "image_url = ?";
                 $params[] = $cloudUrl;
-            }
-        }
-
-        // Handle Media Upload (Service Icon)
-        if (isset($_FILES['icon']) && $_FILES['icon']['error'] === UPLOAD_ERR_OK) {
-            $cloudUrl = $this->uploadToCloudinary($_FILES['icon']['tmp_name'], 'services');
-            if ($cloudUrl) {
-                $icon = $cloudUrl;
             }
         }
 
@@ -434,7 +441,8 @@ class ApiController extends BaseController
                 $this->sendJson(["error" => "Update failed during execution"], 500);
             }
         } catch (\Exception $e) {
-            $this->sendJson(["error" => "Database error: " . $e->getMessage()], 500);
+            error_log("updateService error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "error" => "Database error during service update."], 500);
         }
     }
 
@@ -444,25 +452,34 @@ class ApiController extends BaseController
     
     public function getProjectStats(): void
     {
-        $pdo = $this->database->connect();
-        
-        // Time-based project counts using Start_Date
-        $todayCount = $pdo->query("SELECT COUNT(*) FROM site_projects WHERE Start_Date = CURDATE()")->fetchColumn();
-        $weekCount = $pdo->query("SELECT COUNT(*) FROM site_projects WHERE Start_Date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)")->fetchColumn();
-        $monthCount = $pdo->query("SELECT COUNT(*) FROM site_projects WHERE Start_Date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)")->fetchColumn();
+        $this->requireEmployeeAuth();
 
-        // Completion metrics
-        $total = (int)$pdo->query("SELECT COUNT(*) FROM site_projects")->fetchColumn() ?: 1;
-        $completed = (int)$pdo->query("SELECT COUNT(*) FROM site_projects WHERE Status = 'Completed'")->fetchColumn();
-        
+        $pdo = $this->database->connect();
+
+        // Single conditional aggregation query for time-based and completion metrics
+        $row = $pdo->query("
+            SELECT
+                COALESCE(SUM(CASE WHEN Start_Date = CURDATE() THEN 1 ELSE 0 END), 0) AS today_count,
+                COALESCE(SUM(CASE WHEN Start_Date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) THEN 1 ELSE 0 END), 0) AS week_count,
+                COALESCE(SUM(CASE WHEN Start_Date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) THEN 1 ELSE 0 END), 0) AS month_count,
+                COUNT(*) AS total_count,
+                COALESCE(SUM(CASE WHEN Status = 'Completed' THEN 1 ELSE 0 END), 0) AS completed_count
+            FROM site_projects
+        ")->fetch();
+
+        $todayCount = (int)($row['today_count'] ?? 0);
+        $weekCount = (int)($row['week_count'] ?? 0);
+        $monthCount = (int)($row['month_count'] ?? 0);
+        $total = (int)($row['total_count'] ?? 0) ?: 1;
+        $completed = (int)($row['completed_count'] ?? 0);
         $percentage = round(($completed / $total) * 100);
 
         $this->sendJson([
             "status" => "success",
             "stats" => [
-                "today" => (int)$todayCount,
-                "week" => (int)$weekCount,
-                "month" => (int)$monthCount,
+                "today" => $todayCount,
+                "week" => $weekCount,
+                "month" => $monthCount,
                 "total" => $total,
                 "completed" => $completed,
                 "percentage" => $percentage
@@ -472,6 +489,8 @@ class ApiController extends BaseController
 
     public function getRecentProjects(): void
     {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
         $stmt = $pdo->query("SELECT Project_name, Main_Image FROM site_projects ORDER BY ID DESC LIMIT 6");
         $projects = $stmt->fetchAll();
@@ -480,6 +499,8 @@ class ApiController extends BaseController
 
     public function getProjectsData(): void
     {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
                // Fetch Projects
         $stmt = $pdo->query("SELECT * FROM site_projects ORDER BY ID ASC");
@@ -513,8 +534,7 @@ class ApiController extends BaseController
 
     public function addProject(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $pdo = $this->database->connect();
         
@@ -539,6 +559,10 @@ class ApiController extends BaseController
         
         // Handle Image Upload during addition
         if (isset($_FILES['project_image']) && $_FILES['project_image']['error'] === UPLOAD_ERR_OK) {
+            $error = $this->validateImageUpload($_FILES['project_image'], 5);
+            if ($error !== null) {
+                $this->sendJson(["status" => "error", "error" => $error, "message" => $error], 400);
+            }
             $cloudUrl = $this->uploadToCloudinary($_FILES['project_image']['tmp_name'], 'projects');
             if ($cloudUrl) {
                 $mainImage = $cloudUrl;
@@ -563,16 +587,20 @@ class ApiController extends BaseController
                 $this->sendJson(["error" => "Insert failed at execution level"], 500);
             }
         } catch (\Exception $e) {
-            $this->sendJson(["error" => "Database error during addition", "details" => $e->getMessage()], 500);
+            error_log("addProject error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "error" => "Database error during addition."], 500);
         }
     }
 
     public function updateProject(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $id = (int)($_POST['id'] ?? 0);
+        if ($id <= 0) {
+            $this->sendJson(["status" => "error", "error" => "Invalid project ID", "message" => "Invalid project ID"], 400);
+        }
+
         $title = trim($_POST['Project_name'] ?? '');
         $desc = trim($_POST['Description'] ?? '');
         $category = trim($_POST['Service_Category'] ?? '');
@@ -598,20 +626,36 @@ class ApiController extends BaseController
         $params = [$title, $desc, $category, $features, $budget, $status, $client_id, $startDate, $endDate];
 
         if (isset($_FILES['project_image']) && $_FILES['project_image']['error'] === UPLOAD_ERR_OK) {
-            $uploadDir = __DIR__ . '/../../public/uploads/projects/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-            
-            $ext = pathinfo($_FILES['project_image']['name'], PATHINFO_EXTENSION);
-            $name = uniqid('proj_', true) . '.' . $ext;
-            $localPath = $uploadDir . $name;
-            
-            if (move_uploaded_file($_FILES['project_image']['tmp_name'], $localPath)) {
-                // NEW: Upload to Cloudinary
-                $cloudUrl = $this->uploadToCloudinary($localPath, 'projects');
-                if ($cloudUrl) {
-                    $updates[] = "`Main_Image` = ?";
-                    $params[] = $cloudUrl;
-                    unlink($localPath);
+            $error = $this->validateImageUpload($_FILES['project_image'], 5);
+            if ($error !== null) {
+                $this->sendJson(["status" => "error", "error" => $error, "message" => $error], 400);
+            }
+
+            if (getenv('VERCEL') === '1') {
+                $cloudUrl = $this->uploadToCloudinary($_FILES['project_image']['tmp_name'], 'projects');
+                if (!$cloudUrl) {
+                    $this->sendJson(["status" => "error", "error" => "Failed to upload project image.", "message" => "Failed to upload project image."], 500);
+                }
+                $updates[] = "`Main_Image` = ?";
+                $params[] = $cloudUrl;
+            } else {
+                $uploadDir = __DIR__ . '/../../public/uploads/projects/';
+                if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+                
+                $ext = $this->getImageExtension($_FILES['project_image']['tmp_name']);
+                $name = uniqid('proj_', true) . '.' . $ext;
+                $localPath = $uploadDir . $name;
+                
+                if (move_uploaded_file($_FILES['project_image']['tmp_name'], $localPath)) {
+                    $cloudUrl = $this->uploadToCloudinary($localPath, 'projects');
+                    if ($cloudUrl) {
+                        $updates[] = "`Main_Image` = ?";
+                        $params[] = $cloudUrl;
+                        unlink($localPath);
+                    } else {
+                        $updates[] = "`Main_Image` = ?";
+                        $params[] = 'uploads/projects/' . $name;
+                    }
                 }
             }
         }
@@ -624,8 +668,6 @@ class ApiController extends BaseController
             if ($pdo->prepare($sql)->execute($params)) {
                 // Handle Gallery Uploads (Max 4)
                 if (isset($_FILES['project_gallery'])) {
-                    // Optional: Clear existing gallery before adding new ones
-                    // $pdo->prepare("DELETE FROM project_gallery WHERE project_id = ?")->execute([$id]);
                     $this->handleGalleryUpload($pdo, $id, $_FILES['project_gallery']);
                 }
 
@@ -634,16 +676,20 @@ class ApiController extends BaseController
                 $this->sendJson(["error" => "Update failed during execution"], 500);
             }
         } catch (\Exception $e) {
-            $this->sendJson(["error" => "Database error during update", "details" => $e->getMessage()], 500);
+            error_log("updateProject error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "error" => "Database error during update."], 500);
         }
     }
 
     public function deleteProject(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 410);
+        $this->requireEmployeeAuth();
 
         $id = (int)($_POST['id'] ?? 0);
+        if ($id <= 0) {
+            $this->sendJson(["status" => "error", "error" => "Invalid project ID", "message" => "Invalid project ID"], 400);
+        }
+
         $pdo = $this->database->connect();
         $stmt = $pdo->prepare("DELETE FROM site_projects WHERE id = ?");
         
@@ -656,8 +702,7 @@ class ApiController extends BaseController
 
     public function updateProjectSettings(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $title = trim($_POST['title'] ?? '');
         $subtitle = trim($_POST['subtitle'] ?? '');
@@ -671,11 +716,13 @@ class ApiController extends BaseController
 
     /**
      * =========================================
-     * CLEINTS MANAGEMENT
+     * CLIENTS MANAGEMENT
      * =========================================
      */
     public function getClientsData(): void
     {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
         $stmt = $pdo->query("SELECT * FROM clients ORDER BY ID DESC");
         $this->sendJson([
@@ -686,14 +733,13 @@ class ApiController extends BaseController
 
     public function addClient(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $name = trim($_POST['company_name'] ?? '');
-        $email = filter_var($_POST['contact_email'] ?? '', FILTER_SANITIZE_EMAIL);
+        $email = filter_var(trim($_POST['contact_email'] ?? ''), FILTER_VALIDATE_EMAIL);
 
-        if (empty($name) || empty($email)) {
-             $this->sendJson(["error" => "Company name and email are required"], 400);
+        if (empty($name) || !$email) {
+             $this->sendJson(["error" => "Company name and valid email are required"], 400);
         }
 
         $pdo = $this->database->connect();
@@ -706,20 +752,21 @@ class ApiController extends BaseController
                 $this->sendJson(["error" => "Failed to create client"], 500);
             }
         } catch (PDOException $e) {
-            $this->sendJson(["error" => "Database error", "message" => $e->getMessage()], 500);
+            error_log("addClient error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "error" => "Database error."], 500);
         }
     }
 
     public function updateClient(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
         $name = filter_var($_POST['company_name'] ?? '', FILTER_SANITIZE_SPECIAL_CHARS);
-        $email = filter_var($_POST['contact_email'] ?? '', FILTER_SANITIZE_EMAIL);
+        $email = filter_var(trim($_POST['contact_email'] ?? ''), FILTER_VALIDATE_EMAIL);
 
         if (!$id) $this->sendJson(["error" => "Invalid ID"], 400);
+        if (!$email) $this->sendJson(["error" => "Valid email is required"], 400);
 
         $pdo = $this->database->connect();
         $stmt = $pdo->prepare("UPDATE clients SET Company_name = ?, Contact_email = ? WHERE ID = ?");
@@ -733,8 +780,7 @@ class ApiController extends BaseController
 
     public function deleteClient(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
         if (!$id) $this->sendJson(["error" => "Invalid ID"], 400);
@@ -770,8 +816,11 @@ class ApiController extends BaseController
      */
     public function getEmployeesData(): void
     {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
-        $stmt = $pdo->query("SELECT * FROM employees ORDER BY Full_name ASC");
+        // Exclude Password hash from response
+        $stmt = $pdo->query("SELECT ID, Full_name, Email, Role, hourly_rate, profile_pic, joining_date FROM employees ORDER BY Full_name ASC");
         $this->sendJson([
             "status" => "success",
             "employees" => $stmt->fetchAll()
@@ -780,12 +829,11 @@ class ApiController extends BaseController
 
     public function addEmployee(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $name = trim($_POST['full_name'] ?? 'New Member');
         $role = trim($_POST['role'] ?? 'Staff');
-        $email = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
+        $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
         $rate = filter_var($_POST['hourly_rate'] ?? 20.00, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
         $joiningDate = $_POST['joining_date'] ?? date('Y-m-d');
 
@@ -795,15 +843,34 @@ class ApiController extends BaseController
 
         $profilePicPath = null;
         if (isset($_FILES['profile_pic']) && $_FILES['profile_pic']['error'] === UPLOAD_ERR_OK) {
-            $uploadDir = __DIR__ . '/../../public/uploads/employees/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
-            
-            $fileExtension = pathinfo($_FILES['profile_pic']['name'], PATHINFO_EXTENSION);
-            $fileName = 'emp_' . time() . '_' . uniqid() . '.' . $fileExtension;
-            $targetPath = $uploadDir . $fileName;
+            $error = $this->validateImageUpload($_FILES['profile_pic'], 5);
+            if ($error !== null) {
+                $this->sendJson(["status" => "error", "error" => $error, "message" => $error], 400);
+            }
 
-            if (move_uploaded_file($_FILES['profile_pic']['tmp_name'], $targetPath)) {
-                $profilePicPath = 'uploads/employees/' . $fileName;
+            if (getenv('VERCEL') === '1') {
+                $cloudUrl = $this->uploadToCloudinary($_FILES['profile_pic']['tmp_name'], 'employees');
+                if (!$cloudUrl) {
+                    $this->sendJson(["status" => "error", "error" => "Failed to upload employee photo.", "message" => "Failed to upload employee photo."], 500);
+                }
+                $profilePicPath = $cloudUrl;
+            } else {
+                $uploadDir = __DIR__ . '/../../public/uploads/employees/';
+                if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+                
+                $fileExtension = $this->getImageExtension($_FILES['profile_pic']['tmp_name']);
+                $fileName = 'emp_' . time() . '_' . uniqid() . '.' . $fileExtension;
+                $targetPath = $uploadDir . $fileName;
+
+                if (move_uploaded_file($_FILES['profile_pic']['tmp_name'], $targetPath)) {
+                    $cloudUrl = $this->uploadToCloudinary($targetPath, 'employees');
+                    if ($cloudUrl) {
+                        $profilePicPath = $cloudUrl;
+                        unlink($targetPath);
+                    } else {
+                        $profilePicPath = 'uploads/employees/' . $fileName;
+                    }
+                }
             }
         }
 
@@ -817,38 +884,61 @@ class ApiController extends BaseController
                 $this->sendJson(["error" => "Failed to add employee"], 500);
             }
         } catch (PDOException $e) {
-            $this->sendJson(["error" => "Database error", "message" => $e->getMessage()], 500);
+            error_log("addEmployee error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "error" => "Database error."], 500);
         }
     }
 
     public function updateEmployee(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
         $name = trim($_POST['full_name'] ?? '');
         $role = trim($_POST['role'] ?? '');
-        $email = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
+        $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
         $hourlyRate = filter_var($_POST['hourly_rate'] ?? '', FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
         $joiningDate = $_POST['joining_date'] ?? null;
 
         if (!$id) $this->sendJson(["error" => "Invalid ID"], 400);
+        if (!$email) $this->sendJson(["error" => "Valid email is required"], 400);
 
         $updates = ["Full_name = ?", "Role = ?", "Email = ?", "hourly_rate = ?", "joining_date = ?"];
         $params = [$name, $role, $email, $hourlyRate, $joiningDate];
 
-        // Handle Profile Picture Upload
+        // Handle Profile Picture Upload (Hybrid Cloudinary)
         if (isset($_FILES['profile_pic']) && $_FILES['profile_pic']['error'] === UPLOAD_ERR_OK) {
-            $uploadDir = __DIR__ . '/../../public/uploads/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-            
-            $ext = pathinfo($_FILES['profile_pic']['name'], PATHINFO_EXTENSION);
-            $picName = uniqid('profile_', true) . '.' . $ext;
-            
-            if (move_uploaded_file($_FILES['profile_pic']['tmp_name'], $uploadDir . $picName)) {
+            $error = $this->validateImageUpload($_FILES['profile_pic'], 5);
+            if ($error !== null) {
+                $this->sendJson(["status" => "error", "error" => $error, "message" => $error], 400);
+            }
+
+            if (getenv('VERCEL') === '1') {
+                $cloudUrl = $this->uploadToCloudinary($_FILES['profile_pic']['tmp_name'], 'employees');
+                if (!$cloudUrl) {
+                    $this->sendJson(["status" => "error", "error" => "Failed to upload employee photo.", "message" => "Failed to upload employee photo."], 500);
+                }
                 $updates[] = "profile_pic = ?";
-                $params[] = 'uploads/' . $picName; // matches the DB's directory pattern
+                $params[] = $cloudUrl;
+            } else {
+                $uploadDir = __DIR__ . '/../../public/uploads/';
+                if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+                
+                $ext = $this->getImageExtension($_FILES['profile_pic']['tmp_name']);
+                $picName = uniqid('profile_', true) . '.' . $ext;
+                $targetPath = $uploadDir . $picName;
+                
+                if (move_uploaded_file($_FILES['profile_pic']['tmp_name'], $targetPath)) {
+                    $cloudUrl = $this->uploadToCloudinary($targetPath, 'employees');
+                    if ($cloudUrl) {
+                        $updates[] = "profile_pic = ?";
+                        $params[] = $cloudUrl;
+                        unlink($targetPath);
+                    } else {
+                        $updates[] = "profile_pic = ?";
+                        $params[] = 'uploads/' . $picName;
+                    }
+                }
             }
         }
 
@@ -865,8 +955,7 @@ class ApiController extends BaseController
 
     public function deleteEmployee(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
         if (!$id) $this->sendJson(["error" => "Invalid ID"], 400);
@@ -890,15 +979,35 @@ class ApiController extends BaseController
             $this->sendJson(["status" => "error", "message" => "Method not allowed"], 405);
         }
 
-        $name = filter_var($_POST['name'] ?? '', FILTER_SANITIZE_SPECIAL_CHARS);
-        $phone = filter_var($_POST['phone'] ?? '', FILTER_SANITIZE_SPECIAL_CHARS);
-        $email = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
-        
-        $date = !empty($_POST['date']) ? $_POST['date'] : null;
-        $timeValue = !empty($_POST['time']) ? $_POST['time'] : null;
+        $name = htmlspecialchars(strip_tags(trim((string)($_POST['name'] ?? ''))), ENT_QUOTES, 'UTF-8');
+        $phone = htmlspecialchars(strip_tags(trim((string)($_POST['phone'] ?? ''))), ENT_QUOTES, 'UTF-8');
+        $email = filter_var(trim((string)($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
 
-        if (empty($name) || empty($phone) || empty($email)) {
-            $this->sendJson(["status" => "error", "message" => "Full name, phone and email are required."], 400);
+        if (empty($name) || empty($phone) || !$email) {
+            $this->sendJson(["status" => "error", "message" => "Full name, phone, and a valid email address are required."], 400);
+        }
+
+        // Strict date validation (YYYY-MM-DD)
+        $dateRaw = trim((string)($_POST['date'] ?? ''));
+        $date = null;
+        if ($dateRaw !== '') {
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dateRaw, $dm) || !checkdate((int)$dm[2], (int)$dm[3], (int)$dm[1])) {
+                $this->sendJson(["status" => "error", "message" => "Invalid appointment date format. Use YYYY-MM-DD."], 400);
+            }
+            $date = $dateRaw;
+        }
+
+        // Strict time validation (HH:MM or allowed contact form slot strings)
+        $timeRaw = trim((string)($_POST['time'] ?? ''));
+        $timeValue = null;
+        $allowedSlots = ['Morning (9AM - 12PM)', 'Evening (1PM - 5PM)'];
+        if ($timeRaw !== '') {
+            $isClockTime = (bool)preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $timeRaw);
+            $isAllowedSlot = in_array($timeRaw, $allowedSlots, true);
+            if (!$isClockTime && !$isAllowedSlot) {
+                $this->sendJson(["status" => "error", "message" => "Invalid preferred time selection."], 400);
+            }
+            $timeValue = $timeRaw;
         }
 
         try {
@@ -917,7 +1026,8 @@ class ApiController extends BaseController
                 $this->sendJson(["status" => "error", "message" => "Execution failed without exception."], 500);
             }
         } catch (\Exception $e) {
-            $this->sendJson(["status" => "error", "message" => "Database error.", "details" => $e->getMessage()], 500);
+            error_log("submitLead error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "message" => "Database error."], 500);
         }
     }
 
@@ -926,8 +1036,7 @@ class ApiController extends BaseController
      */
     public function getLeads(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $pdo = $this->database->connect();
         $stmt = $pdo->query("SELECT * FROM potential_clients ORDER BY Created_At DESC");
@@ -939,8 +1048,7 @@ class ApiController extends BaseController
      */
     public function updateLeadStatus(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $id = (int)($_POST['id'] ?? 0);
         $status = $_POST['status'] ?? 'Pending';
@@ -964,8 +1072,7 @@ class ApiController extends BaseController
      */
     public function getStatsMaster(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $pdo = $this->database->connect();
         
@@ -990,7 +1097,8 @@ class ApiController extends BaseController
             $stmt = $pdo->query($sql);
             $this->sendJson(["status" => "success", "data" => $stmt->fetchAll()]);
         } catch (PDOException $e) {
-            $this->sendJson(["status" => "error", "message" => "Failed to fetch stats: " . $e->getMessage()], 500);
+            error_log("getStatsMaster error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "message" => "Failed to fetch stats."], 500);
         }
     }
 
@@ -999,8 +1107,7 @@ class ApiController extends BaseController
      */
     public function logAssignment(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 401);
+        $this->requireEmployeeAuth();
 
         $projectId = (int)($_POST['project_id'] ?? 0);
         $employeeIds = $_POST['employees'] ?? [];
@@ -1028,7 +1135,8 @@ class ApiController extends BaseController
             $this->sendJson(["status" => "success", "message" => "Team resources successfully synchronized."]);
         } catch (\Exception $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            $this->sendJson(["status" => "error", "message" => $e->getMessage()], 500);
+            error_log("logAssignment error: " . $e->getMessage());
+            $this->sendJson(["status" => "error", "message" => "Failed to synchronize team resources."], 500);
         }
     }
 
@@ -1037,8 +1145,7 @@ class ApiController extends BaseController
      */
     public function deleteAssignments(): void
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        if (!isset($_SESSION['user_id'])) $this->sendJson(["error" => "Unauthorized"], 410);
+        $this->requireEmployeeAuth();
 
         $projectId = (int)($_POST['project_id'] ?? 0);
         if (!$projectId) $this->sendJson(["error" => "Invalid Project ID"], 400);
@@ -1058,6 +1165,8 @@ class ApiController extends BaseController
      */
     public function getProjectAssignments(): void
     {
+        $this->requireEmployeeAuth();
+
         $id = (int)($_GET['project_id'] ?? 0);
         $pdo = $this->database->connect();
         $stmt = $pdo->prepare("SELECT employee_id, Hours_worked FROM time_logs WHERE project_id = ?");
@@ -1066,41 +1175,54 @@ class ApiController extends BaseController
     }
 
     /**
-     * Helper: Send JSON Response
-     */
-    protected function sendJson(mixed $data, int $statusCode = 200): void
-    {
-        header('Content-Type: application/json');
-        http_response_code($statusCode);
-        echo json_encode($data);
-        exit;
-    }
-
-    /**
-     * Helper: Handle multi-file gallery uploads
+     * Helper: Handle multi-file gallery uploads (Hybrid Cloudinary)
      */
     private function handleGalleryUpload($pdo, $projectId, $files): void
     {
+        $isVercel = getenv('VERCEL') === '1';
         $uploadDir = __DIR__ . '/../../public/uploads/projects/gallery/';
-        if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+        if (!$isVercel && !is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
 
         // Limit to 4 images
         $count = count($files['name']);
         $limit = min($count, 4);
 
         for ($i = 0; $i < $limit; $i++) {
-            if ($files['error'][$i] === UPLOAD_ERR_OK) {
-                $ext = pathinfo($files['name'][$i], PATHINFO_EXTENSION);
+            if ($files['error'][$i] !== UPLOAD_ERR_OK) {
+                continue;
+            }
+
+            $singleFile = [
+                'name' => $files['name'][$i],
+                'size' => $files['size'][$i] ?? 0,
+                'tmp_name' => $files['tmp_name'][$i],
+            ];
+            if ($this->validateImageUpload($singleFile, 5) !== null) {
+                continue;
+            }
+
+            if ($isVercel) {
+                $cloudUrl = $this->uploadToCloudinary($files['tmp_name'][$i], 'project_gallery');
+                if ($cloudUrl) {
+                    $pdo->prepare("INSERT INTO project_gallery (project_id, Image_URL) VALUES (?, ?)")
+                        ->execute([$projectId, $cloudUrl]);
+                }
+            } else {
+                $ext = $this->getImageExtension($files['tmp_name'][$i]);
                 $name = uniqid('gal_' . $projectId . '_', true) . '.' . $ext;
                 $localPath = $uploadDir . $name;
                 
                 if (move_uploaded_file($files['tmp_name'][$i], $localPath)) {
-                    // NEW: Upload to Cloudinary
                     $cloudUrl = $this->uploadToCloudinary($localPath, 'project_gallery');
                     if ($cloudUrl) {
                         $pdo->prepare("INSERT INTO project_gallery (project_id, Image_URL) VALUES (?, ?)")
                             ->execute([$projectId, $cloudUrl]);
                         unlink($localPath);
+                    } else {
+                        $pdo->prepare("INSERT INTO project_gallery (project_id, Image_URL) VALUES (?, ?)")
+                            ->execute([$projectId, 'uploads/projects/gallery/' . $name]);
                     }
                 }
             }
@@ -1115,41 +1237,9 @@ class ApiController extends BaseController
         $this->sendJson(["status" => "success", "data" => $links]);
     }
 
-    public function getReportsFinancials(): void {
-        $pdo = $this->database->connect();
-        $sql = "SELECT p.ID as Project_ID, p.Project_name, c.Company_name, 
-                       p.Budget as Project_Budget,
-                       GROUP_CONCAT(DISTINCT e.Full_name SEPARATOR ', ') as Employee_Names,
-                       SUM(tl.hours_worked) as Total_Hours_Worked,
-                       SUM(tl.hours_worked * e.hourly_rate) as Total_Cost,
-                       SUM(e.hourly_rate) as Employee_Rates
-                FROM site_projects p
-                LEFT JOIN site_clients c ON p.client_id = c.ID
-                LEFT JOIN site_time_logs tl ON p.ID = tl.project_id
-                LEFT JOIN site_employees e ON tl.employee_id = e.ID
-                GROUP BY p.ID";
-
-        $stmt = $pdo->query($sql);
-        $data = $stmt->fetchAll();
-
-        // Bonus: Using PHP 8 match expression to map profitability or project tags dynamically
-        // Just for demonstration as requested in Phase 3
-        foreach ($data as &$row) {
-            $budget = (float)($row['Project_Budget'] ?? 0);
-            $cost = (float)($row['Total_Cost'] ?? 0);
-            
-            $row['Profitability_Status'] = match (true) {
-                $cost == 0 => 'Untouched',
-                $cost > $budget => 'OVER BUDGET',
-                $cost > ($budget * 0.8) => 'Critical',
-                default => 'Healthy'
-            };
-        }
-
-        $this->sendJson(["status" => "success", "data" => $data]);
-    }
-
     public function addFooterLink(): void {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
         $category = $_POST['category'] ?? 'CONTACT';
         $title = $_POST['title'] ?? '';
@@ -1167,6 +1257,8 @@ class ApiController extends BaseController
     }
 
     public function updateFooterLink(): void {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
         $id = $_POST['id'] ?? null;
         $title = $_POST['title'] ?? '';
@@ -1184,6 +1276,8 @@ class ApiController extends BaseController
     }
 
     public function deleteFooterLink(): void {
+        $this->requireEmployeeAuth();
+
         $pdo = $this->database->connect();
         $id = $_POST['id'] ?? null;
 

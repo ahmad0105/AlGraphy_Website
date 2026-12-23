@@ -1,35 +1,3 @@
-:root {
-    --primary: #dc2726;
-    --primary-dark: #b31e1e;
-    --primary-glow: rgba(220, 39, 38, 0.4);
-    --bg-dark: #0a0a0a;
-    --bg-card: #141414;
-    --text-main: #ffffff;
-    --text-dim: #b4b4b4;
-    --border-dim: rgba(255, 255, 255, 0.1);
-    --footer-bg: #c3bfbf00;
-}
-
-/* ============================================================
-   AlGraphy Studio — Main Stylesheet
-   
-   TABLE OF CONTENTS:
-   1. RESET & BASE STYLES
-   2. CUSTOM CURSOR & SCROLL PROGRESS BAR
-   3. GLOBAL DYNAMIC LINE & LOADER KEYFRAMES
-   4. NAVIGATION BAR
-   5. MENU OVERLAY (Full-screen navigation)
-   6. HERO SECTION
-   7. VIDEO MODAL (Showreel Popup)
-   8. SERVICES SECTION
-   9. PORTFOLIO SECTION
-   10. FOOTER SECTION
-   11. PROJECT DETAILS MODAL
-   12. CONTACT MODAL
-   13. RESPONSIVE DESIGN (Tablets & Mobile)
-   14. EMPLOYEE PORTAL UI
-   ============================================================ */
-
 /* --- Design Tokens --- */
 :root {
     /* Brand Core */
@@ -38,19 +6,37 @@
     --primary-glow: rgba(220, 39, 38, 0.4);
 
     /* Background & Surfaces */
+    --bg-dark: #0a0a0a;
     --bg-deep: var(--bg-dark);
-    --bg-card: var(--bg-dark);
+    --bg-card: #141414;
     --bg-modal: #212020;
+    --footer-bg: #c3bfbf00;
 
     /* Text & Typography */
+    --text-main: #ffffff;
+    --text-dim: #b4b4b4;
     --text-primary: var(--text-main);
     --text-secondary: var(--text-dim);
     --text-muted: var(--text-dim);
 
     /* UI Elements */
+    --border-dim: rgba(255, 255, 255, 0.1);
     --border-subtle: #333333;
     --border-light: #444444;
     --accent-brown: #834444;
+}
+
+/* Accessible visually-hidden utility */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 
@@ -83,12 +69,7 @@ body {
     position: relative;
 }
 
-/* Hide default cursor only for mouse users on larger screens */
-@media (pointer: fine) and (min-width: 1025px) {
-    body {
-        cursor: none;
-    }
-}
+/* Custom cursor hiding is scoped to body.custom-cursor-active in css/cursor.css */
 
 /* Custom text selection color */
 ::selection {
@@ -122,34 +103,17 @@ p {
    2. CUSTOM CURSOR & SCROLL PROGRESS BAR
    =========================================== */
 
-/* Total eradication of default cursor on desktop for an immersive experience */
-@media (pointer: fine) and (min-width: 1025px) {
-
-    *,
-    *::before,
-    *::after {
-        cursor: none !important;
-    }
-}
-
-/* Custom cursor dot — follows the mouse */
-
-
-/* Hide custom cursor on mobile/tablet dimensions or touch devices */
-@media (max-width: 1024px),
-(pointer: coarse) {}
-
-/* Cursor expands on interactive elements */
-
-
-/* Horizontal red progress bar at top of page */
+/* Horizontal red progress bar at top of page (GPU-composited scaleX) */
 .scroll-progress-bar {
     position: fixed;
     top: 0;
     left: 0;
-    width: 0%;
+    width: 100%;
     height: 3px;
     background: var(--primary);
+    transform: scaleX(0);
+    transform-origin: left center;
+    will-change: transform;
     z-index: 10000;
 }
 
@@ -197,6 +161,7 @@ p {
 /* Loader logo with pulse */
 .loader img {
     width: 120px;
+    height: auto;
     margin-bottom: 25px;
     animation: pulse 1.5s infinite;
 }
@@ -244,8 +209,7 @@ p {
     top: 0;
     left: 0;
     z-index: 100;
-    opacity: 0;
-    /* Hidden initially — animated in by JS */
+    opacity: 1;
 }
 
 /* Logo + brand name wrapper */
@@ -270,7 +234,7 @@ p {
     color: var(--text-secondary);
 }
 
-/* Hamburger menu icon */
+/* Hamburger menu button */
 .menu-icon {
     display: flex;
     flex-direction: column;
@@ -281,6 +245,8 @@ p {
     /* Larger hit area for magnetic effect */
     margin: -20px;
     /* Compensate padding to keep visual position */
+    background: none;
+    border: none;
 }
 
 /* Hamburger lines */
@@ -574,19 +540,17 @@ p {
     color: var(--text-secondary);
     margin-bottom: 20px;
     letter-spacing: 3px;
-    opacity: 0;
-    /* Hidden initially — animated in by JS */
+    opacity: 1;
 }
 
-/* Main hero title */
+/* Main hero title — visible on initial paint for fast LCP */
 .hero-title {
     font-size: 6vw;
     line-height: 0.95;
     margin-bottom: 50px;
     width: 100%;
     text-align: center;
-    opacity: 0;
-    /* Hidden initially — animated in by JS */
+    opacity: 1;
 }
 
 /* CTA button — "Watch Showreel" */
@@ -603,8 +567,7 @@ p {
     font-weight: 700;
     transition: all 0.3s ease;
     backdrop-filter: blur(5px);
-    opacity: 0;
-    /* Hidden initially — animated in by JS */
+    opacity: 1;
 }
 
 /* CTA button hover */
@@ -626,8 +589,8 @@ p {
     max-width: 1000px;
     margin-left: auto;
     margin-right: auto;
-    opacity: 0;
-    transform: translateY(20px);
+    opacity: 1;
+    transform: translateY(0);
 }
 
 .stat-item {
@@ -1318,7 +1281,7 @@ p {
     justify-content: space-between;
     padding-top: 40px;
     font-size: 0.9rem;
-    color: #666;
+    color: #a3a3a3;
     border-top: 1px solid var(--border-subtle);
 }
 
@@ -1329,6 +1292,7 @@ p {
 }
 
 /* Footer link column heading */
+.footer-links-column h3,
 .footer-links-column h4 {
     margin-bottom: 20px;
     color: #fff;
@@ -1632,6 +1596,15 @@ p {
     gap: 30px;
 }
 
+.form-group label {
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #fff;
+    margin-bottom: 4px;
+}
+
 /* Input and select fields */
 .form-group input,
 .form-group select {
@@ -1773,9 +1746,8 @@ p {
         font-size: 8vw;
     }
 
-    /* Services: 2 columns */
+    /* Services: wrap nicely on tablets */
     .services-grid {
-        grid-template-columns: repeat(2, 1fr);
         gap: 30px;
     }
 
@@ -1931,11 +1903,11 @@ p {
         max-width: 300px;
     }
 
-    /* Services: single column */
+    /* Services: single column stack on mobile */
     .services-grid {
-        grid-template-columns: 1fr;
+        flex-direction: column;
+        align-items: center;
         gap: 50px;
-        /* Explicit distance between cards on mobile */
     }
 
     /* Portfolio: refine for smaller mobile */
@@ -2144,10 +2116,14 @@ p {
 }
 
 .custom-alert .alert-icon {
+    width: 56px;
+    height: 56px;
     font-size: 3.5rem;
     color: var(--primary);
-    margin-bottom: 20px;
-    display: block;
+    margin: 0 auto 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .custom-alert h2 {
@@ -2202,4 +2178,16 @@ p {
 .custom-alert-overlay.active {
     opacity: 1;
     visibility: visible;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

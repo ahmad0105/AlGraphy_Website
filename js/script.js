@@ -23,10 +23,12 @@
  * Initialize Lenis for smooth scrolling.
  * Lenis intercepts native scroll for a butter-smooth feel.
  */
+const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const lenis = new Lenis({
-    duration: 1.2,
+    duration: prefersReducedMotion ? 0 : 1.2,
     easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-    smoothWheel: true,
+    smoothWheel: !prefersReducedMotion,
     orientation: 'vertical',
 });
 
@@ -82,8 +84,6 @@ function observeElementToggle(element, onEnter, onExit, options = {}) {
     return observer;
 }
 
-// Stop scrolling until the loader disappears
-lenis.stop();
 if ('scrollRestoration' in history) {
     history.scrollRestoration = 'manual';
 }
@@ -94,45 +94,49 @@ if ('scrollRestoration' in history) {
    =========================================== */
 
 /**
- * On page load: fade out the loader, then initialize the site.
- * - Starts Lenis scrolling
- * - Resets scroll position to top
- * - Plays the hero entry animation
+ * Dismiss loader and initialize the site on DOMContentLoaded so LCP is never blocked.
  */
-window.addEventListener("load", () => {
+const runSiteInit = () => {
     const loader = document.getElementById("loader");
 
-    /**
-     * initializeSite() — Runs after the loader fades out.
-     * Activates smooth scrolling, resets position, and triggers animations.
-     */
     const initializeSite = () => {
-        lenis.start();
-        window.scrollTo(0, 0);
-        lenis.scrollTo(0, { immediate: true });
         lenis.resize();
-        syncAuthState(); // Synchronize UI with user session
+        syncAuthState(); // Synchronize UI with user session (skipped for guests)
         playInitialAnimations();
+        initFooterVideoObserver();
+        drawConnectionLine();
     };
 
     if (loader) {
-        // Fade out the loader, then initialize
-        gsap.to(loader, {
-            opacity: 0,
-            duration: 0.8,
-            ease: "power2.inOut",
-            onComplete: () => {
-                loader.remove(); // Completely remove from DOM to prevent accidental reappearance
-                initializeSite();
-            }
-        });
+        loader.style.pointerEvents = 'none';
+        if (prefersReducedMotion) {
+            loader.remove();
+            initializeSite();
+        } else {
+            gsap.to(loader, {
+                opacity: 0,
+                duration: 0.15,
+                ease: "power2.out",
+                onComplete: () => {
+                    loader.remove();
+                    initializeSite();
+                }
+            });
+        }
     } else {
         initializeSite();
     }
-});
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener("DOMContentLoaded", runSiteInit);
+} else {
+    runSiteInit();
+}
 
 /**
  * syncAuthState() — Header UI synchronization with authentication status.
+ * Uses non-sensitive localStorage flag because PHPSESSID is HttpOnly.
  */
 async function syncAuthState() {
     const guestElements = [
@@ -140,7 +144,7 @@ async function syncAuthState() {
         document.getElementById('guestSignupBtn'),
         document.getElementById('menuLoginBtn')
     ];
-    
+
     const userElements = [
         document.getElementById('userDashboardBtn'),
         document.getElementById('userHeaderProfile'),
@@ -148,31 +152,47 @@ async function syncAuthState() {
         document.getElementById('menuProfileBtn')
     ];
 
+    const showGuestMode = () => {
+        guestElements.forEach(el => el?.classList.remove('hidden'));
+        userElements.forEach(el => el?.classList.add('hidden'));
+    };
+
+    let hasLoginHint = false;
+    try {
+        hasLoginHint = Boolean(localStorage.getItem('algraphy_logged_in'));
+    } catch (_) {
+        hasLoginHint = false;
+    }
+
+    // Skip /api/client/profile entirely for anonymous visitors (prevents 401 console error & wasted RTT)
+    if (!hasLoginHint) {
+        showGuestMode();
+        return;
+    }
+
     try {
         const response = await APIService.getProfile();
 
-        if (response.status === 'success') {
-            // User is logged in
+        if (response && response.status === 'success' && response.user) {
             guestElements.forEach(el => el?.classList.add('hidden'));
             userElements.forEach(el => el?.classList.remove('hidden'));
-            
-            // Update header profile details
+
             const userName = document.getElementById('userHeaderName');
             const userAvatar = document.getElementById('userHeaderAvatar');
-            
-            if (userName) userName.innerText = response.user.full_name;
-            if (userAvatar && response.user.profile_image) {
-                userAvatar.src = response.user.profile_image;
+
+            if (userName) userName.innerText = response.user.full_name || 'Account';
+            if (userAvatar) {
+                userAvatar.src = response.user.profile_image || 'Assets/image/default_avatar.png';
             }
         } else {
-            // Guest mode
-            guestElements.forEach(el => el?.classList.remove('hidden'));
-            userElements.forEach(el => el?.classList.add('hidden'));
+            // Clear stale hint on auth failure / 401 (isSystemError === false)
+            if (response && response.isSystemError === false) {
+                try { localStorage.removeItem('algraphy_logged_in'); } catch (_) {}
+            }
+            showGuestMode();
         }
     } catch (err) {
-        // Fail silently and default to guest mode if API is unreachable
-        guestElements.forEach(el => el?.classList.remove('hidden'));
-        userElements.forEach(el => el?.classList.add('hidden'));
+        showGuestMode();
         console.warn("Auth sync failed: Backend currently unreachable.");
     }
 }
@@ -182,17 +202,15 @@ async function syncAuthState() {
    3. CUSTOM CURSOR & SCROLL PROGRESS BAR
    =========================================== */
 
-// Instantiate the OOP Custom Cursor
-
 const progressBar = document.querySelector(".scroll-progress-bar");
 
 /**
- * Scroll Progress Bar — Updates width based on Lenis scroll progress.
+ * Scroll Progress Bar — GPU-composited scaleX based on Lenis scroll progress.
  */
 if (progressBar) {
     lenis.on('scroll', ({ scroll, limit }) => {
-        const progress = (scroll / limit) * 100;
-        gsap.set(progressBar, { width: `${progress}%` });
+        const ratio = limit > 0 ? Math.max(0, Math.min(1, scroll / limit)) : 0;
+        gsap.set(progressBar, { scaleX: ratio });
     });
 }
 
@@ -205,6 +223,7 @@ const menuIcon = document.querySelector(".menu-icon");
 const menuOverlay = document.querySelector(".menu-overlay");
 const menuLinks = document.querySelectorAll(".menu-links a");
 let isMenuOpen = false;
+let toggleMenu = null;
 
 /**
  * Toggle the full-screen menu overlay on hamburger icon click.
@@ -212,25 +231,30 @@ let isMenuOpen = false;
  * - Closes: fades out overlay, resumes scrolling.
  */
 if (menuIcon && menuOverlay) {
-    const toggleMenu = (open) => {
+    toggleMenu = (open) => {
         isMenuOpen = open;
         menuIcon.classList.toggle("menu-active", isMenuOpen);
+        menuIcon.setAttribute("aria-expanded", String(isMenuOpen));
+        menuOverlay.setAttribute("aria-hidden", String(!isMenuOpen));
 
         // Animate overlay visibility
         gsap.to(menuOverlay, {
             opacity: isMenuOpen ? 1 : 0,
             y: isMenuOpen ? 0 : -20,
             pointerEvents: isMenuOpen ? "auto" : "none",
-            duration: 0.5,
+            duration: prefersReducedMotion ? 0 : 0.5,
             ease: "power3.out"
         });
 
         if (isMenuOpen) {
-            // Staggered link reveal
-            gsap.fromTo(menuLinks, { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.07, duration: 0.4, delay: 0.2 });
-            // Animate Auth Buttons in Menu
-            gsap.fromTo(".menu-auth-group", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, delay: 0.5 });
-            lenis.stop(); // Prevent scrolling while menu is open
+            if (prefersReducedMotion) {
+                gsap.set(menuLinks, { y: 0, opacity: 1 });
+                gsap.set(".menu-auth-group", { y: 0, opacity: 1 });
+            } else {
+                gsap.fromTo(menuLinks, { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.07, duration: 0.4, delay: 0.2 });
+                gsap.fromTo(".menu-auth-group", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, delay: 0.5 });
+            }
+            lenis.stop();
         } else {
             lenis.start();
         }
@@ -246,8 +270,8 @@ if (menuIcon && menuOverlay) {
                 e.preventDefault();
                 const targetElement = document.querySelector(targetId);
                 if (targetElement) {
-                    toggleMenu(false); // Close the menu
-                    lenis.scrollTo(targetElement, { offset: 0, duration: 1.5 });
+                    toggleMenu(false);
+                    lenis.scrollTo(targetElement, { offset: 0, duration: prefersReducedMotion ? 0 : 1.5 });
                 }
             }
         });
@@ -260,94 +284,89 @@ if (menuIcon && menuOverlay) {
    =========================================== */
 
 /**
- * playInitialAnimations() — Cinematic hero section reveal.
- * - Splits the hero title into individual word spans for animation.
- * - Animates: background video zoom, title words rise + rotate, nav/subtitle/CTA fade in.
+ * playInitialAnimations() — LCP-safe hero entrance.
+ * Keeps .hero-title immediately visible at opacity: 1 on initial paint.
  */
 function playInitialAnimations() {
-    const title = document.querySelector(".hero-title");
-    if (title) {
-        // Split title text into animated word spans
-        const lines = title.innerHTML.split(/<br\s*\/?>/i);
-        title.innerHTML = lines.map(line => {
-            const words = line.trim().split(/\s+/);
-            return words.map((word, i) => {
-                if (!word) return "";
-                const space = (i === words.length - 1) ? "" : "&nbsp;";
-                return `<span style="display:inline-block; opacity:0; transform:translateY(100px) rotate(3deg); will-change: transform, opacity;">${word}</span>${space}`;
-            }).join("");
-        }).join("<br>");
-        gsap.set(".hero-title", { opacity: 1 });
+    const stats = document.querySelectorAll('.stat-number');
+
+    if (prefersReducedMotion) {
+        stats.forEach(stat => {
+            const target = parseInt(stat.getAttribute('data-target'), 10);
+            stat.textContent = Number.isFinite(target) ? String(target) : '0';
+        });
+        return;
     }
 
-    // Timeline: orchestrate all hero animations
+    // Subtle transform-only motion so nothing blocks LCP or flashes invisible
     const tl = gsap.timeline();
-    tl.from(".hero-bg-video", { scale: 1.2, duration: 2, ease: "power2.out" }, 0)
-        .to(".hero-title span", { y: 0, opacity: 1, rotation: 0, duration: 1.2, stagger: 0.08, ease: "power4.out" }, 0.4)
-        .fromTo([".nav-bar", ".hero-subtitle", ".cta-button", ".nav-actions"],
-            { y: 30, autoAlpha: 0 },
-            { y: 0, autoAlpha: 1, duration: 1, stagger: 0.1, ease: "power3.out" }, 0.8)
-        .to(".hero-stats", { opacity: 1, y: 0, duration: 1, ease: "power3.out" }, 1.2);
+    tl.from(".hero-bg-video", { scale: 1.08, duration: 1.4, ease: "power2.out" }, 0)
+        .from(".hero-title", { y: 20, duration: 0.7, ease: "power3.out" }, 0)
+        .from([".hero-subtitle", ".cta-button"], { y: 16, duration: 0.6, stagger: 0.08, ease: "power3.out" }, 0.05)
+        .from(".hero-stats", { y: 16, duration: 0.6, ease: "power3.out" }, 0.15);
 
-    // Animate hero numbers
-    setTimeout(() => {
-        const stats = document.querySelectorAll('.stat-number');
-        stats.forEach(stat => {
-            const target = parseInt(stat.getAttribute('data-target'));
-            gsap.to(stat, {
-                innerHTML: target,
-                duration: 2,
-                snap: { innerHTML: 1 },
-                ease: "power2.out",
-                onUpdate: function () {
-                    stat.innerHTML = Math.ceil(this.targets()[0].innerHTML);
-                }
-            });
+    // Animate hero stat counters
+    stats.forEach(stat => {
+        const target = parseInt(stat.getAttribute('data-target'), 10);
+        if (!Number.isFinite(target)) return;
+        const counter = { val: 0 };
+        gsap.to(counter, {
+            val: target,
+            duration: 1.4,
+            delay: 0.2,
+            ease: "power2.out",
+            onUpdate: () => {
+                stat.textContent = String(Math.ceil(counter.val));
+            }
         });
-    }, 1200);
+    });
 }
 
 /**
- * loadHeroData() — Synchronizes the landing page Hero section with CMS data.
+ * initFooterVideoObserver() — Lazy-loads and plays/pauses .footer-bg-video
+ * only when the footer approaches the viewport.
  */
-async function loadHeroData() {
-    try {
-        const data = await APIService.getHero();
-        if (data.status === 'success' && data.hero) {
-            const h = data.hero;
-            
-            // 1. Background Video (ID-based targeting)
-            const bgVideo = document.getElementById("mainHeroVideo");
-            if (bgVideo && h.bg_video) {
-                bgVideo.querySelector("source").src = h.bg_video;
-                bgVideo.load();
-            }
+function initFooterVideoObserver() {
+    const footerVideo = document.querySelector('.footer-bg-video');
+    if (!footerVideo) return;
 
-            // 2. Subtitle
-            const subtitle = document.getElementById("heroSubtitleText");
-            if (subtitle && h.subtitle) subtitle.innerText = h.subtitle;
-
-            // 3. Title (Support both ":" and "\n" for breaks)
-            const title = document.getElementById("heroTitleText");
-            if (title && h.title) {
-                // Convert colon and newlines to <br> for HTML rendering
-                title.innerHTML = h.title.replace(/:/g, '<br>').replace(/\n/g, '<br>');
+    let isLoaded = false;
+    const loadFooterVideo = () => {
+        if (isLoaded) return;
+        isLoaded = true;
+        const source = footerVideo.querySelector('source');
+        const srcUrl = (source && source.getAttribute('data-src')) || footerVideo.getAttribute('data-src');
+        if (srcUrl) {
+            if (source) {
+                source.src = srcUrl;
+            } else {
+                footerVideo.src = srcUrl;
             }
-
-            // 4. Showreel Video
-            const srVideo = document.getElementById("mainShowreelVideo");
-            if (srVideo && h.showreel_video) {
-                srVideo.querySelector("source").src = h.showreel_video;
-                srVideo.load();
-            }
+            footerVideo.load();
         }
-    } catch (e) {
-        console.warn("Dynamic Hero Load Failed: Using default fallback content.", e);
-    }
-}
+    };
 
-// Trigger Hero data load immediately on script execution
-loadHeroData();
+    if (!('IntersectionObserver' in window)) {
+        loadFooterVideo();
+        if (!prefersReducedMotion) footerVideo.play().catch(() => {});
+        return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                loadFooterVideo();
+                if (!prefersReducedMotion) {
+                    footerVideo.play().catch(() => {});
+                }
+            } else if (isLoaded) {
+                footerVideo.pause();
+            }
+        });
+    }, { rootMargin: '200px', threshold: 0 });
+
+    observer.observe(footerVideo);
+}
 
 
 /* ===========================================
@@ -357,49 +376,48 @@ loadHeroData();
 const watchBtn = document.querySelector(".cta-button");
 const videoModal = document.querySelector(".video-modal");
 const showreelVideo = document.querySelector(".showreel-video");
+let toggleVideoModal = null;
 
 /**
  * toggleVideo() — Open or close the video modal.
- * - Open: zoom-in animation on the video container, fade in background.
- * - Close: zoom-out animation, reset video, fade out background.
- * @param {boolean} open - true to open, false to close.
  */
 if (watchBtn && videoModal && showreelVideo) {
     const toggleVideo = (open) => {
         if (open) {
             videoModal.classList.add("active");
             lenis.stop();
-            showreelVideo.play();
+            showreelVideo.play().catch(() => {});
 
-            // Video container: cinematic zoom-in from center
-            gsap.fromTo(".video-container",
-                { scale: 0, opacity: 0, x: 0, y: 0, transformOrigin: "center center" },
-                { scale: 1, opacity: 1, x: 0, y: 0, duration: 1.2, ease: "expo.out" }
-            );
-
-            // Background overlay: fade in
-            gsap.fromTo(videoModal,
-                { opacity: 0 },
-                { opacity: 1, duration: 0.5 }
-            );
+            if (prefersReducedMotion) {
+                gsap.set(".video-container", { scale: 1, opacity: 1 });
+                gsap.set(videoModal, { opacity: 1 });
+            } else {
+                gsap.fromTo(".video-container",
+                    { scale: 0, opacity: 0, x: 0, y: 0, transformOrigin: "center center" },
+                    { scale: 1, opacity: 1, x: 0, y: 0, duration: 1.0, ease: "expo.out" }
+                );
+                gsap.fromTo(videoModal, { opacity: 0 }, { opacity: 1, duration: 0.4 });
+            }
         } else {
-            // Video container: zoom-out
-            gsap.to(".video-container", { scale: 0.5, opacity: 0, duration: 0.5, ease: "power3.in" });
+            const finishClose = () => {
+                videoModal.classList.remove("active");
+                showreelVideo.pause();
+                showreelVideo.currentTime = 0;
+                lenis.start();
+            };
 
-            // Background overlay: fade out, then cleanup
-            gsap.to(videoModal, {
-                opacity: 0,
-                duration: 0.5,
-                onComplete: () => {
-                    videoModal.classList.remove("active");
-                    showreelVideo.pause();
-                    showreelVideo.currentTime = 0;
-                    lenis.start();
-                }
-            });
+            if (prefersReducedMotion) {
+                gsap.set(".video-container", { opacity: 0 });
+                gsap.set(videoModal, { opacity: 0 });
+                finishClose();
+            } else {
+                gsap.to(".video-container", { scale: 0.5, opacity: 0, duration: 0.4, ease: "power3.in" });
+                gsap.to(videoModal, { opacity: 0, duration: 0.4, onComplete: finishClose });
+            }
         }
     };
 
+    toggleVideoModal = toggleVideo;
     watchBtn.addEventListener("click", () => toggleVideo(true));
     document.querySelector(".close-video")?.addEventListener("click", () => toggleVideo(false));
     document.querySelector(".video-overlay")?.addEventListener("click", () => toggleVideo(false));
@@ -416,7 +434,7 @@ const tabBtns = document.querySelectorAll(".tab-btn");
 const serviceGrids = document.querySelectorAll(".services-grid");
 
 // Trigger entrance animation when scrolling to the services section, and exit when leaving
-if (servicesSection) {
+if (servicesSection && !prefersReducedMotion) {
     observeElementToggle(servicesSection,
         // onEnter
         () => {
@@ -445,25 +463,26 @@ if (servicesSection) {
 
 tabBtns.forEach(btn => {
     btn.addEventListener("click", () => {
-        // Remove active class from all buttons
-        tabBtns.forEach(b => b.classList.remove("active"));
-        // Add active class to clicked button
+        tabBtns.forEach(b => {
+            b.classList.remove("active");
+            b.setAttribute("aria-selected", "false");
+        });
         btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
 
         const targetTab = btn.getAttribute("data-tab");
 
-        // Hide all grids
         serviceGrids.forEach(grid => {
             if (grid.id === `tab-${targetTab}`) {
                 grid.classList.remove("hidden");
-                // Small delay to allow display:block to apply before animating opacity
                 setTimeout(() => {
                     grid.classList.add("active");
-                    // Re-trigger scroll reveal if needed, or simply let CSS handle opacity
-                    gsap.fromTo(grid.querySelectorAll(".service-card"),
-                        { y: 50, opacity: 0 },
-                        { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: "power2.out" }
-                    );
+                    if (!prefersReducedMotion) {
+                        gsap.fromTo(grid.querySelectorAll(".service-card"),
+                            { y: 50, opacity: 0 },
+                            { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: "power2.out" }
+                        );
+                    }
                 }, 10);
             } else {
                 grid.classList.add("hidden");
@@ -479,7 +498,7 @@ const serviceCards = document.querySelectorAll(".service-card");
 serviceCards.forEach((card) => {
     const cardBg = card.querySelector(".card-image-bg");
 
-    if (cardBg) {
+    if (cardBg && !prefersReducedMotion) {
         // Mouse move: parallax background + magnetic card movement
         card.addEventListener("mousemove", (e) => {
             const rect = card.getBoundingClientRect();
@@ -594,6 +613,13 @@ cinematicPortfolioItems.forEach((item, index) => {
     const title = text ? text.querySelector("h3") : null;
     const desc = text ? text.querySelector("p") : null;
 
+    if (prefersReducedMotion) {
+        gsap.set(item, { x: 0, opacity: 1 });
+        if (image) gsap.set(image, { clipPath: "inset(0 0 0% 0)" });
+        if (text) gsap.set(text, { opacity: 1 });
+        return;
+    }
+
     // Split text into individual character spans
     const titleSpans = splitTextToSpans(title);
     const descSpans = splitTextToSpans(desc);
@@ -697,7 +723,7 @@ cinematicPortfolioItems.forEach((item, index) => {
  * Step 2: Characters brighten to white with a trailing light effect.
  */
 const footerHeadline = document.querySelector(".footer-headline h2");
-if (footerHeadline) {
+if (footerHeadline && !prefersReducedMotion) {
     // Reuse splitTextToSpans helper for consistent text splitting
     splitTextToSpans(footerHeadline);
 
@@ -735,7 +761,7 @@ if (footerHeadline) {
  * The SVG rectangle draws itself when the footer scrolls into view.
  */
 const footerRect = document.querySelector(".footer-rect");
-if (footerRect) {
+if (footerRect && !prefersReducedMotion) {
     const totalLength = footerRect.getTotalLength();
 
     // Set initial state: stroke fully hidden
@@ -764,7 +790,7 @@ if (footerRect) {
 const magWrap = document.querySelector(".magnetic-wrap");
 const magBtn = document.querySelector(".magnetic-btn");
 
-if (magWrap && magBtn) {
+if (magWrap && magBtn && !prefersReducedMotion) {
     // Mouse move: button follows cursor
     magWrap.addEventListener("mousemove", (e) => {
         const rect = magWrap.getBoundingClientRect();
@@ -793,87 +819,120 @@ const projectContent = document.getElementById("project-modal-content");
 const closeProjectBtn = document.querySelector(".close-project");
 const projectBtns = document.querySelectorAll(".magnetic-project-btn[data-project-id]");
 
+const escapeHtml = (val) => {
+    const str = String(val ?? '');
+    const escaped = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    // Utils.escapeHTML (div.innerHTML) does not encode quotes; always escape for attribute safety
+    return escaped
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+};
+
+const safeMediaUrl = (url, fallback = 'Assets/image/Aura.png') => {
+    const trimmed = String(url ?? '').trim();
+    if (!trimmed) return fallback;
+    if (/^(https?:\/\/|\/|Assets\/|uploads\/)/i.test(trimmed)) {
+        return escapeHtml(trimmed);
+    }
+    return fallback;
+};
+
 /**
- * Open Project Modal and populate data
+ * Open Project Modal and populate data safely (XSS-escaped)
  */
 const openProjectModal = (projectId) => {
-    const project = projectsDB.find(p => p.ID == projectId);
-    if (!project) return;
-    
+    const project = projectsDB.find(p => String(p.ID) === String(projectId));
+    if (!project || !projectContent || !projectModal || !projectContainer) return;
+
     let featuresArray = [];
     try {
         featuresArray = typeof project.Key_Features === 'string' ? JSON.parse(project.Key_Features) : (project.Key_Features || []);
-        if(!Array.isArray(featuresArray)) featuresArray = [];
-    } catch(e) {}
+        if (!Array.isArray(featuresArray)) featuresArray = [];
+    } catch (e) {
+        featuresArray = [];
+    }
 
-    // Inject HTML
+    const gallery = Array.isArray(project.gallery) ? project.gallery : [];
+    const safeName = escapeHtml(project.Project_name || 'Project');
+    const safeHeroImg = safeMediaUrl(project.Main_Image);
+    const safeCategory = escapeHtml(project.Service_Category || 'General');
+    const safeStart = escapeHtml(project.Start_Date || '-');
+    const safeEnd = escapeHtml(project.End_Date || '-');
+    const safeDesc = escapeHtml(project.Description || '');
+
     projectContent.innerHTML = `
-        <img src="${project.Main_Image || 'Assets/image/Aura.png'}" alt="${project.Project_name}" class="modal-hero-image">
-        
+        <img src="${safeHeroImg}" alt="${safeName}" class="modal-hero-image">
+
         <div class="modal-details">
             <div class="modal-header">
-                <h3 class="modal-title">${project.Project_name}</h3>
+                <h3 class="modal-title">${safeName}</h3>
                 <div class="modal-meta">
-                    <span>${project.Service_Category || 'General'}</span>
-                    <span>${project.Start_Date || '-'} — ${project.End_Date || '-'}</span>
+                    <span>${safeCategory}</span>
+                    <span>${safeStart} — ${safeEnd}</span>
                 </div>
             </div>
 
-            <p class="modal-description">${project.Description || ''}</p>
+            <p class="modal-description">${safeDesc}</p>
 
             <div class="modal-features">
                 <h4>Key Features</h4>
                 <ul>
-                    ${featuresArray.map(f => `<li>${f}</li>`).join('')}
+                    ${featuresArray.map(f => `<li>${escapeHtml(f)}</li>`).join('')}
                 </ul>
             </div>
 
             <div class="modal-gallery">
-                ${(project.gallery || []).map(img => `
+                ${gallery.map((img, idx) => `
                     <div class="gallery-item">
-                        <img src="${img}" alt="Gallery image" loading="lazy">
+                        <img src="${safeMediaUrl(img, '')}" alt="${safeName} gallery image ${idx + 1}" loading="lazy" decoding="async">
                     </div>
                 `).join('')}
             </div>
 
             <div class="modal-cta">
-                <button class="submit-btn trigger-contact">DISCUSS SIMILAR PROJECT</button>
+                <button type="button" class="submit-btn trigger-contact">DISCUSS SIMILAR PROJECT</button>
             </div>
         </div>
     `;
 
     // Bind new contact button
     const triggerContactBtn = projectContent.querySelector(".trigger-contact");
-    triggerContactBtn.addEventListener("click", () => {
-        closeProjectModalFunc(() => {
-            // Open Contact Modal after Project Modal closes
-            if (window.openContactModal) {
-                window.openContactModal();
-            } else if (magBtn) {
-                magBtn.click(); // Trigger click on existing Let's Talk button
-            }
+    if (triggerContactBtn) {
+        triggerContactBtn.addEventListener("click", () => {
+            closeProjectModalFunc(() => {
+                if (window.openContactModal) {
+                    window.openContactModal();
+                } else if (magBtn) {
+                    magBtn.click();
+                }
+            });
         });
-    });
+    }
 
     // Show Modal
     projectContainer.setAttribute("data-lenis-prevent", "true");
     projectModal.classList.add("active");
     lenis.stop();
-
-    // Reset scroll inside modal
     projectContainer.scrollTop = 0;
 
-    // Animate container in
-    gsap.fromTo(projectContainer,
-        { scaleY: 0, opacity: 0 },
-        { scaleY: 1, opacity: 1, duration: 0.6, ease: "power2.out" }
-    );
-
-    // Fade in content
-    gsap.fromTo(projectContent,
-        { opacity: 0, y: 20 },
-        { opacity: 1, y: 0, duration: 0.4, delay: 0.3 }
-    );
+    if (prefersReducedMotion) {
+        gsap.set(projectContainer, { scaleY: 1, opacity: 1 });
+        gsap.set(projectContent, { opacity: 1, y: 0 });
+    } else {
+        gsap.fromTo(projectContainer,
+            { scaleY: 0, opacity: 0 },
+            { scaleY: 1, opacity: 1, duration: 0.6, ease: "power2.out" }
+        );
+        gsap.fromTo(projectContent,
+            { opacity: 0, y: 20 },
+            { opacity: 1, y: 0, duration: 0.4, delay: 0.3 }
+        );
+    }
 };
 
 /**
@@ -953,37 +1012,68 @@ window.openContactModal = () => {
     );
 };
 
-if (contactModal && magBtn) {
-    // Open Modal from main Let's Talk button
-    magBtn.addEventListener("click", window.openContactModal);
-
-    /**
-     * closeModal() — Collapse the contact modal with reverse animation.
-     */
-    const closeModal = () => {
+const closeContactModal = () => {
+    if (!contactModal || !contactContainer) return;
+    const finishClose = () => {
+        contactModal.classList.remove("active");
+        contactContainer.removeAttribute("data-lenis-prevent");
+        lenis.start();
+    };
+    if (prefersReducedMotion) {
+        gsap.set(contactContainer, { scaleY: 0, opacity: 0 });
+        finishClose();
+    } else {
         gsap.to(contactContainer, {
             scaleY: 0,
             opacity: 0,
             duration: 0.4,
             ease: "power2.in",
-            onComplete: () => {
-                contactModal.classList.remove("active");
-                if (contactContainer) contactContainer.removeAttribute("data-lenis-prevent");
-                lenis.start(); // Resume scrolling
-            }
+            onComplete: finishClose
         });
-    };
+    }
+};
+
+if (contactModal) {
+    if (magBtn) {
+        magBtn.addEventListener("click", window.openContactModal);
+    }
 
     if (closeContact) {
-        closeContact.addEventListener("click", closeModal);
+        closeContact.addEventListener("click", closeContactModal);
     }
 
-    // Close on overlay click
     const overlay = contactModal.querySelector(".contact-overlay");
     if (overlay) {
-        overlay.addEventListener("click", closeModal);
+        overlay.addEventListener("click", closeContactModal);
     }
 }
+
+// Escape key closes active modal or menu overlay
+document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const alertModal = document.getElementById('customAlert');
+    const alertOverlay = document.getElementById('customAlertOverlay');
+    if (alertModal && alertModal.classList.contains('active')) {
+        alertModal.classList.remove('active');
+        alertOverlay?.classList.remove('active');
+        return;
+    }
+    if (contactModal && contactModal.classList.contains('active')) {
+        closeContactModal();
+        return;
+    }
+    if (projectModal && projectModal.classList.contains('active')) {
+        closeProjectModalFunc();
+        return;
+    }
+    if (videoModal && videoModal.classList.contains('active') && toggleVideoModal) {
+        toggleVideoModal(false);
+        return;
+    }
+    if (isMenuOpen && toggleMenu) {
+        toggleMenu(false);
+    }
+});
 
 // Bind Contact Modal to new Service Card Buttons and Footer Link
 const contactTriggers = document.querySelectorAll(".card-contact-btn, .footer-contact-trigger");
@@ -997,34 +1087,34 @@ contactTriggers.forEach(btn => {
     });
 });
 
-// --- Custom Alert System ---
+// --- Custom Alert System (inline SVG icons — zero FontAwesome dependency) ---
+const ALERT_ICON_ERROR = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+const ALERT_ICON_SUCCESS = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+
 window.showAlert = (title, message, isError = false) => {
     const alertModal = document.getElementById('customAlert');
     const alertOverlay = document.getElementById('customAlertOverlay');
     const alertTitle = document.getElementById('customAlertTitle');
     const alertMsg = document.getElementById('customAlertMessage');
-    const alertIcon = alertModal.querySelector('.alert-icon');
+    const alertIcon = alertModal?.querySelector('.alert-icon');
 
     if (!alertModal) return;
 
-    alertTitle.innerText = title;
-    alertMsg.innerText = message;
-    
-    if (isError) {
-        alertIcon.className = 'fa fa-exclamation-circle alert-icon';
-        alertIcon.style.color = '#ff4d4d';
-    } else {
-        alertIcon.className = 'fa fa-check-circle alert-icon';
-        alertIcon.style.color = 'var(--primary)';
+    if (alertTitle) alertTitle.innerText = title;
+    if (alertMsg) alertMsg.innerText = message;
+
+    if (alertIcon) {
+        alertIcon.innerHTML = isError ? ALERT_ICON_ERROR : ALERT_ICON_SUCCESS;
+        alertIcon.style.color = isError ? '#ff4d4d' : 'var(--primary)';
     }
 
     alertModal.classList.add('active');
-    alertOverlay.classList.add('active');
+    alertOverlay?.classList.add('active');
 };
 
 document.getElementById('closeAlertBtn')?.addEventListener('click', () => {
-    document.getElementById('customAlert').classList.remove('active');
-    document.getElementById('customAlertOverlay').classList.remove('active');
+    document.getElementById('customAlert')?.classList.remove('active');
+    document.getElementById('customAlertOverlay')?.classList.remove('active');
 });
 
 // Contact Form Submission Handler (Lead Generation)
@@ -1180,15 +1270,18 @@ function updateLineDraw() {
     path.style.strokeDashoffset = globalPathLength - (globalPathLength * progress);
 }
 
-// 1. draw the line when the page load
+// 1. draw the line when the page loads
 window.addEventListener('load', () => {
     drawConnectionLine();
-    setTimeout(drawConnectionLine, 2500);
+    setTimeout(drawConnectionLine, 1200);
 });
 
-// 2. observe the changes in the screen
+// 2. debounced ResizeObserver for layout changes
+const debouncedDrawLine = (typeof Utils !== 'undefined' && typeof Utils.debounce === 'function')
+    ? Utils.debounce(drawConnectionLine, 150)
+    : drawConnectionLine;
 const resizeObserver = new ResizeObserver(() => {
-    drawConnectionLine();
+    debouncedDrawLine();
 });
 resizeObserver.observe(document.body);
 

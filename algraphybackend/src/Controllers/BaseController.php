@@ -49,15 +49,24 @@ abstract class BaseController
      */
     protected function sendJson(array $data, int $statusCode = 200): void 
     {
-        // Recursively fix URLs in the data array before sending (only on production)
+        // Recursively fix media URLs in the data array before sending (only on production)
         if (getenv('VERCEL') === '1') {
-            array_walk_recursive($data, function (&$item) {
-                if (is_string($item) && (
-                    strpos($item, 'http') === 0 || 
-                    strpos($item, 'Assets/') === 0 || 
-                    strpos($item, 'algraphybackend/') === 0 ||
-                    strpos($item, 'uploads/') === 0
-                )) {
+            $urlKeys = [
+                'bg_video', 'bg_video_url', 'showreel_video', 'showreel_video_url',
+                'image_url', 'Main_Image', 'Image_URL', 'profile_pic', 'profile_image'
+            ];
+            array_walk_recursive($data, function (&$item, $key) use ($urlKeys) {
+                if (!is_string($item) || $item === '') {
+                    return;
+                }
+                $isUrlField = in_array((string)$key, $urlKeys, true) || is_int($key);
+                if (!$isUrlField) {
+                    return;
+                }
+                if (
+                    preg_match('#^https?://#i', $item) ||
+                    preg_match('#^(Assets|algraphybackend|uploads)/\S#', $item)
+                ) {
                     $item = $this->fixUrl($item);
                 }
             });
@@ -67,7 +76,8 @@ abstract class BaseController
         header("X-Content-Type-Options: nosniff");
         
         http_response_code($statusCode);
-        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        $flags = JSON_UNESCAPED_UNICODE | (getenv('VERCEL') === '1' ? 0 : JSON_PRETTY_PRINT);
+        echo json_encode($data, $flags);
         exit;
     }
 
@@ -80,12 +90,11 @@ abstract class BaseController
         
         // ONLY apply aggressive cleaning if we are on Vercel
         if (getenv('VERCEL') === '1') {
-            $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
-            $host = $_SERVER['HTTP_HOST'];
-            $baseFull = "$protocol://$host";
+            $host = $_SERVER['HTTP_HOST'] ?? 'al-graphy-website-two.vercel.app';
+            $baseFull = "https://{$host}";
 
             // 1. Force HTTPS globally
-            $url = str_replace('http://', 'https://', $url);
+            $url = preg_replace('#^http://#i', 'https://', $url);
             
             // 2. Remove ANY occurrence of the local subdirectory
             $url = str_replace('/algraphy/', '/', $url);
@@ -98,13 +107,48 @@ abstract class BaseController
             // 4. Clean up potential double slashes (except protocol)
             $url = preg_replace('/(?<!:)\/\//', '/', $url);
             
-            // 5. Ensure it's an ABSOLUTE URL to prevent frontend relative messing
-            if (strpos($url, 'http') !== 0) {
+            // 5. Ensure it's an ABSOLUTE HTTPS URL to prevent frontend relative messing
+            if (strpos($url, 'https://') !== 0) {
                 $url = $baseFull . '/' . ltrim($url, '/');
             }
         }
         
         return $url;
+    }
+
+    /**
+     * Ensures the request comes from an authenticated employee session.
+     */
+    protected function requireEmployeeAuth(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        if (!isset($_SESSION['user_id'])) {
+            $this->sendJson([
+                "status" => "error",
+                "error" => "Unauthorized access. Please login first.",
+                "message" => "Unauthorized access. Please login first."
+            ], 401);
+        }
+    }
+
+    /**
+     * Validates that a direct media URL is an HTTPS Cloudinary URL.
+     */
+    protected function isValidCloudinaryUrl(string $url): bool
+    {
+        $url = trim($url);
+        if ($url === '' || !filter_var($url, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+        $parts = parse_url($url);
+        if (!$parts) {
+            return false;
+        }
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $host = strtolower($parts['host'] ?? '');
+        return $scheme === 'https' && $host === 'res.cloudinary.com';
     }
 
     /**

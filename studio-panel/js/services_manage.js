@@ -3,6 +3,20 @@
  * Handles fetching services, rendering admin cards, and updating via API.
  */
 
+const escapeServiceHtml = (value) => {
+    const str = value == null ? '' : String(value);
+    const base = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
+const sanitizeServiceUrl = (url, fallback = '../Assets/GIF/strategy.gif') => {
+    const str = url == null ? '' : String(url).trim();
+    if (!str || /^(?:javascript|vbscript|data):/i.test(str)) return fallback;
+    return str;
+};
+
 window.fetchAndRenderServices = async function() {
     const container = document.getElementById('services-admin-workspace') || document.getElementById('services-list-container');
     if (!container) return;
@@ -34,7 +48,7 @@ function renderServicesAdmin(categories, container) {
 
         catHeader.innerHTML = `
             <h2 style="color:var(--primary); font-size:1.3rem; border-bottom:1px solid var(--border-color); padding-bottom:10px; flex-grow:1;">
-                ${cat.name} Section
+                ${escapeServiceHtml(cat.name)} Section
             </h2>
             <div style="display: flex; gap: 10px;">
                 <button class="edit-cat-btn" style="background:transparent; border:1px solid var(--border-color); color:#fff; padding:8px 12px; border-radius:8px; cursor:pointer; transition:0.3s; font-size:0.8rem;">
@@ -80,16 +94,18 @@ function renderServicesAdmin(categories, container) {
                 }
             }
 
+            const safeImg = escapeServiceHtml(sanitizeServiceUrl(imgPath));
+
             card.innerHTML = `
-                <img src="${imgPath}" class="svc-preview">
+                <img src="${safeImg}" class="svc-preview" alt="${escapeServiceHtml(svc.Service_Name || '')}">
                 <div class="svc-info">
                     <div class="svc-tags">SERVICE OFFERING</div>
-                    <h3>${svc.Service_Name}</h3>
-                    <p class="svc-desc">${svc.description || 'Professional studio service tailored to your business needs.'}</p>
+                    <h3>${escapeServiceHtml(svc.Service_Name)}</h3>
+                    <p class="svc-desc">${escapeServiceHtml(svc.description || 'Professional studio service tailored to your business needs.')}</p>
                     <div class="svc-meta" style="display: flex; justify-content: space-between; align-items: center;">
                         <div>
-                            <span><i class="fa fa-tag"></i> ${svc.Base_Price}</span>
-                            <span><i class="fa fa-clock"></i> ${svc.Delivery_Time}</span>
+                            <span><i class="fa fa-tag"></i> ${escapeServiceHtml(svc.Base_Price)}</span>
+                            <span><i class="fa fa-clock"></i> ${escapeServiceHtml(svc.Delivery_Time)}</span>
                         </div>
                         <button class="svc-delete-btn" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.5); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.75rem; transition:0.3s; display:flex; align-items:center; gap:6px; font-weight:600;" title="Remove Service">
                              <i class="fa fa-trash"></i> Delete
@@ -342,14 +358,9 @@ document.getElementById('addCategoryForm')?.addEventListener('submit', async (e)
  * Page Initialization Orchestrator
  */
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. Initialize Global UI Components (Cursor, etc.)
-    if (typeof CustomCursor === 'function') {
-         // Redundant ;
-    }
-
-    // 2. Initial Data Pull from API
+    // 1. Initial Data Pull from API
     window.fetchAndRenderServices();
 
-    // 3. Status/Logging (Optional)
+    // 2. Status/Logging (Optional)
     console.log("Services Management Module: Online");
 });

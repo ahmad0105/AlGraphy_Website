@@ -19,17 +19,20 @@
     will-change: transform;
 }
 
-/* Page class added via JS only on mouse devices */
-body.custom-cursor-active,
-body.custom-cursor-active a, 
-body.custom-cursor-active button, 
-body.custom-cursor-active .nav-item,
-body.custom-cursor-active [onclick] {
-    cursor: none !important;
+/* Page class added via JS only on fine-pointer (mouse/trackpad) devices */
+@media (pointer: fine) {
+    body.custom-cursor-active,
+    body.custom-cursor-active a,
+    body.custom-cursor-active button,
+    body.custom-cursor-active .nav-item,
+    body.custom-cursor-active [onclick] {
+        cursor: none !important;
+    }
 }
 
 /* Hover State - Elegant Expansion */
-.custom-cursor.active {
+.custom-cursor.active,
+.custom-cursor.hovered {
     width: 35px;
     height: 35px;
     background-color: rgba(220, 39, 38, 0.15);

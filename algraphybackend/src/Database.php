@@ -66,31 +66,34 @@ class Database
                     ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT 
                     : (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') ? PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT : 1014);
 
-                $caPaths = [
+                $caPaths = [];
+                $envCa = getenv('DB_SSL_CA');
+                if ($envCa !== false && trim($envCa) !== '') {
+                    $caPaths[] = trim($envCa);
+                }
+                $caPaths = array_merge($caPaths, [
                     '/etc/ssl/certs/ca-certificates.crt',
                     '/etc/pki/tls/certs/ca-bundle.crt',
                     '/etc/ssl/cert.pem',
-                ];
+                ]);
+                $caFound = false;
                 foreach ($caPaths as $caPath) {
                     if (file_exists($caPath)) {
                         $options[$sslCaConst] = $caPath;
+                        $caFound = true;
                         break;
                     }
                 }
-                $options[$sslVerifyConst] = false;
+                $options[$sslVerifyConst] = $caFound;
             }
 
             $this->pdo = new PDO($dsn, $this->user, $this->password, $options);
             
             return $this->pdo;
         } catch (PDOException $e) {
-            // Log the detailed error internally
+            // Log the detailed error internally and let callers handle the failure
             error_log("Database Connection Error: " . $e->getMessage());
-
-            // Provide a clean, secure error message to the client
-            header('Content-Type: application/json', true, 500);
-            echo json_encode(["status" => "error", "message" => "Internal Server Error: Database Connection Failed"]);
-            exit;
+            throw $e;
         }
     }
 }

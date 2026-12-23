@@ -15,6 +15,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Authentication | AlGraphy Studio</title>
+    <meta name="description" content="Sign in or create a client account with AlGraphy Studio.">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
     <!-- Performance & External Assets Pre-connection -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -48,29 +50,30 @@
 
         <div class="login">
             <!-- Studio Branding -->
-            <img loading="lazy" src="Assets/image/Red_logo_algraphy.svg" alt="AlGraphy Logo" class="auth-logo"
-                width="140" height="auto">
+            <img src="Assets/image/Red_logo_algraphy.svg" alt="AlGraphy Logo" class="auth-logo" width="140">
 
             <!-- Functional Tabs -->
-            <div class="auth-toggle">
-                <button class="auth-toggle-btn active" id="showLoginBtn">LOGIN</button>
-                <button class="auth-toggle-btn" id="showSignupBtn">SIGN UP</button>
+            <div class="auth-toggle" role="tablist" aria-label="Authentication mode">
+                <button type="button" class="auth-toggle-btn active" id="showLoginBtn" role="tab" aria-selected="true" aria-controls="loginSection">LOGIN</button>
+                <button type="button" class="auth-toggle-btn" id="showSignupBtn" role="tab" aria-selected="false" aria-controls="signupSection">SIGN UP</button>
             </div>
 
             <!-- 3. Login Section: Credentials Entry -->
-            <div class="auth-section active" id="loginSection">
+            <div class="auth-section active" id="loginSection" role="tabpanel" aria-labelledby="showLoginBtn">
                 <form class="auth-form" id="loginForm">
                     <div class="inputBx">
-                        <input type="email" id="loginEmail" placeholder="Email Address" required>
+                        <label for="loginEmail" class="sr-only">Email Address</label>
+                        <input type="email" id="loginEmail" name="email" placeholder="Email Address" autocomplete="email" aria-label="Email Address" required>
                     </div>
                     <div class="inputBx">
-                        <input type="password" id="loginPassword" placeholder="Password" required>
+                        <label for="loginPassword" class="sr-only">Password</label>
+                        <input type="password" id="loginPassword" name="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required>
                     </div>
                     <div class="inputBx">
                         <input type="submit" value="Sign in" class="submit-btn">
                     </div>
                     <!-- Feedback Terminal for Validation Errors -->
-                    <div id="loginMsg" class="auth-msg"></div>
+                    <div id="loginMsg" class="auth-msg" role="status" aria-live="polite"></div>
                     <div class="auth-switch">
                         Don't have an account? <a href="#" id="switchToSignup">Sign up here</a>
                     </div>
@@ -78,21 +81,24 @@
             </div>
 
             <!-- 4. Signup Section: New Account Creation -->
-            <div class="auth-section" id="signupSection">
+            <div class="auth-section" id="signupSection" role="tabpanel" aria-labelledby="showSignupBtn">
                 <form class="auth-form" id="signupForm">
                     <div class="inputBx">
-                        <input type="text" id="signupName" placeholder="Full Name" required>
+                        <label for="signupName" class="sr-only">Full Name</label>
+                        <input type="text" id="signupName" name="full_name" placeholder="Full Name" autocomplete="name" aria-label="Full Name" required>
                     </div>
                     <div class="inputBx">
-                        <input type="email" id="signupEmail" placeholder="Email Address" required>
+                        <label for="signupEmail" class="sr-only">Email Address</label>
+                        <input type="email" id="signupEmail" name="email" placeholder="Email Address" autocomplete="email" aria-label="Email Address" required>
                     </div>
                     <div class="inputBx">
-                        <input type="password" id="signupPassword" placeholder="Password" required>
+                        <label for="signupPassword" class="sr-only">Password</label>
+                        <input type="password" id="signupPassword" name="password" placeholder="Password" autocomplete="new-password" aria-label="Password" required>
                     </div>
                     <div class="inputBx">
                         <input type="submit" value="Register Now" class="submit-btn">
                     </div>
-                    <div id="signupMsg" class="auth-msg"></div>
+                    <div id="signupMsg" class="auth-msg" role="status" aria-live="polite"></div>
                     <div class="auth-switch">
                         Already part of AlGraphy? <a href="#" id="switchToLogin">Login here</a>
                     </div>

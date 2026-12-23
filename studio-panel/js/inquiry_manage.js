@@ -2,6 +2,14 @@
  * AlGraphy Studio — Inquiry Management Logic
  */
 
+const escapeInquiryHtml = (value) => {
+    const str = value == null ? '' : String(value);
+    const base = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
 let allLeads = []; // Global store for filtering
 
 window.fetchAndRenderLeads = async function() {
@@ -27,7 +35,7 @@ document.getElementById('leadSearchInput')?.addEventListener('input', (e) => {
     const container = document.getElementById('leads-admin-workspace');
     
     const filtered = allLeads.filter(lead => 
-        lead.Client_Name.toLowerCase().includes(term) || 
+        (lead.Client_Name || '').toLowerCase().includes(term) || 
         (lead.Email_Address && lead.Email_Address.toLowerCase().includes(term)) ||
         (lead.status && lead.status.toLowerCase().includes(term))
     );
@@ -46,28 +54,36 @@ function renderLeads(leads, container) {
     leads.forEach(lead => {
         const card = document.createElement('div');
         card.className = 'lead-admin-card';
-        
-        const statusClass = `status-${lead.status.toLowerCase()}`;
-        
+
+        const statusValue = lead.status || 'Pending';
+        const statusClass = `status-${String(statusValue).toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
+        const submittedDate = lead.Created_At ? new Date(lead.Created_At).toLocaleString() : 'N/A';
+
         card.innerHTML = `
-            <div class="lead-status-banner ${statusClass}">${lead.status}</div>
+            <div class="lead-status-banner ${statusClass}">${escapeInquiryHtml(statusValue)}</div>
             <div class="lead-info">
-                <h3>${lead.Client_Name}</h3>
-                <div class="lead-detail"><i class="fa fa-envelope"></i> ${lead.Email_Address}</div>
-                <div class="lead-detail"><i class="fa fa-phone"></i> ${lead.Phone_Number}</div>
-                <div class="lead-detail"><i class="fa fa-calendar-check"></i> ${lead.Appointment_Date || 'Flexible Date'}</div>
-                <div class="lead-detail"><i class="fa fa-clock"></i> ${lead.Preferred_Time || 'Flexible Time'}</div>
-                <div class="lead-detail"><i class="fa fa-clock-rotate-left"></i> Submitted: ${new Date(lead.Created_At).toLocaleString()}</div>
+                <h3>${escapeInquiryHtml(lead.Client_Name)}</h3>
+                <div class="lead-detail"><i class="fa fa-envelope"></i> ${escapeInquiryHtml(lead.Email_Address)}</div>
+                <div class="lead-detail"><i class="fa fa-phone"></i> ${escapeInquiryHtml(lead.Phone_Number)}</div>
+                <div class="lead-detail"><i class="fa fa-calendar-check"></i> ${escapeInquiryHtml(lead.Appointment_Date || 'Flexible Date')}</div>
+                <div class="lead-detail"><i class="fa fa-clock"></i> ${escapeInquiryHtml(lead.Preferred_Time || 'Flexible Time')}</div>
+                <div class="lead-detail"><i class="fa fa-clock-rotate-left"></i> Submitted: ${escapeInquiryHtml(submittedDate)}</div>
             </div>
-            
+
             <div class="card-actions">
-                ${lead.status === 'Pending' ? 
-                    `<button class="action-btn contacted-btn" onclick="updateLeadStatus(${lead.ID}, 'Contacted')"><i class="fa fa-phone-flip"></i> MARK AS CONTACTED</button>` : 
-                    `<button class="action-btn pending-btn" onclick="updateLeadStatus(${lead.ID}, 'Pending')"><i class="fa fa-undo"></i> REVERT TO PENDING</button>`
+                ${statusValue === 'Pending'
+                    ? `<button class="action-btn contacted-btn" type="button"><i class="fa fa-phone-flip"></i> MARK AS CONTACTED</button>`
+                    : `<button class="action-btn pending-btn" type="button"><i class="fa fa-undo"></i> REVERT TO PENDING</button>`
                 }
             </div>
         `;
-        
+
+        const actionBtn = card.querySelector('.action-btn');
+        if (actionBtn) {
+            const nextStatus = statusValue === 'Pending' ? 'Contacted' : 'Pending';
+            actionBtn.addEventListener('click', () => updateLeadStatus(lead.ID, nextStatus));
+        }
+
         container.appendChild(card);
     });
 }
@@ -90,6 +106,5 @@ window.updateLeadStatus = async function(id, status) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    if (typeof CustomCursor === 'function')  // Redundant ;
     window.fetchAndRenderLeads();
 });

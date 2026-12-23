@@ -57,6 +57,9 @@ class AuthController extends BaseController
             if (session_status() === PHP_SESSION_NONE) {
                 session_start();
             }
+
+            // Prevent session fixation
+            session_regenerate_id(true);
             
             // Store critical user data in server-side session
             $_SESSION['user_id'] = $user['ID'];
@@ -88,6 +91,19 @@ class AuthController extends BaseController
         
         // Clear all session variables
         $_SESSION = [];
+
+        // Expire the session cookie cleanly (preserving SameSite/Secure attributes)
+        if (ini_get("session.use_cookies")) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', [
+                'expires' => time() - 42000,
+                'path' => $params["path"],
+                'domain' => $params["domain"],
+                'secure' => $params["secure"],
+                'httponly' => $params["httponly"],
+                'samesite' => $params["samesite"] ?: 'Lax',
+            ]);
+        }
         
         // Destroy the actual session
         session_destroy();

@@ -2,6 +2,14 @@
  * AlGraphy Studio — Clients Management Logic
  */
 
+const escapeClientHtml = (value) => {
+    const str = value == null ? '' : String(value);
+    const base = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
 window.fetchAndRenderClients = async function() {
     const container = document.getElementById('clients-admin-workspace');
     if (!container) return;
@@ -36,8 +44,8 @@ function renderClientsAdmin(clients, container) {
         card.innerHTML = `
             <div class="client-preview-tile"><i class="fa fa-user-circle"></i></div>
             <div class="client-info">
-                <h3>${client.Company_name}</h3>
-                <p class="client-email"><i class="fa fa-envelope" style="margin-right:5px; color:var(--primary);"></i> ${client.Contact_email || 'No email provided'}</p>
+                <h3>${escapeClientHtml(client.Company_name)}</h3>
+                <p class="client-email"><i class="fa fa-envelope" style="margin-right:5px; color:var(--primary);"></i> ${escapeClientHtml(client.Contact_email || 'No email provided')}</p>
                 <div class="card-actions">
                     <button class="edit-btn"><i class="fa fa-edit"></i> Edit</button>
                     <button class="delete-btn"><i class="fa fa-trash"></i></button>
@@ -172,7 +180,6 @@ document.getElementById('addClientForm')?.addEventListener('submit', async (e) =
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    if (typeof CustomCursor === 'function')  // Redundant ;
     window.fetchAndRenderClients();
     console.log("Clients Management Module: Active");
 });

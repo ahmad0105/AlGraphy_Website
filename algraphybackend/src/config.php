@@ -24,10 +24,10 @@ return [
         return 'http://localhost/algraphy';
     })(),
 
-    // Cloudinary Persistent Media Storage
+    // Cloudinary Persistent Media Storage (loaded strictly from environment variables)
     'cloudinary' => [
-        'cloud_name' => getenv('CLOUDINARY_NAME') ?: 'virgvitp',
-        'api_key'    => getenv('CLOUDINARY_KEY')  ?: '352728882363193',
-        'api_secret' => getenv('CLOUDINARY_SECRET') ?: '-atbTwpia8eS4cH-VPjGZV8bGu4',
+        'cloud_name' => getenv('CLOUDINARY_NAME') ?: '',
+        'api_key'    => getenv('CLOUDINARY_KEY') ?: '',
+        'api_secret' => getenv('CLOUDINARY_SECRET') ?: '',
     ]
 ];

@@ -2,6 +2,20 @@
  * AlGraphy Studio — Employees Management Module (OOP Refactored)
  */
 
+const escapeEmpHtml = (value) => {
+    const str = value == null ? '' : String(value);
+    const base = (typeof Utils !== 'undefined' && typeof Utils.escapeHTML === 'function')
+        ? Utils.escapeHTML(str)
+        : str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+
+const sanitizeCssUrl = (url, fallback = '../Assets/image/default_avatar.png') => {
+    const str = url == null ? '' : String(url).trim();
+    if (!str || /^(?:javascript|vbscript|data):/i.test(str)) return fallback;
+    return str.replace(/['"()\\]/g, (ch) => encodeURIComponent(ch));
+};
+
 class EmployeeManager extends BaseManager {
     constructor() {
         super({
@@ -47,7 +61,7 @@ class EmployeeManager extends BaseManager {
     handleSearch(e) {
         const term = e.target.value.toLowerCase();
         const filtered = this.items.filter(emp => 
-            emp.Full_name.toLowerCase().includes(term) || 
+            (emp.Full_name || '').toLowerCase().includes(term) || 
             (emp.Role && emp.Role.toLowerCase().includes(term)) ||
             (emp.Email && emp.Email.toLowerCase().includes(term))
         );
@@ -70,15 +84,16 @@ class EmployeeManager extends BaseManager {
         }
 
         const hourlyRateStr = emp.hourly_rate ? `$${parseFloat(emp.hourly_rate).toFixed(2)}/hr` : 'N/A';
+        const safePic = escapeEmpHtml(sanitizeCssUrl(picPath));
 
         card.innerHTML = `
-            <div class="emp-preview-tile" style="background-image: url('${picPath}'); background-size: cover; background-position: center;"></div>
+            <div class="emp-preview-tile" style="background-image: url('${safePic}'); background-size: cover; background-position: center;"></div>
             <div class="emp-info">
-                <span class="emp-role-tag">${emp.Role || 'Staff'}</span>
-                <h3>${emp.Full_name}</h3>
-                <p class="emp-details"><i class="fa fa-envelope"></i> ${emp.Email || 'No email'}</p>
-                <p class="emp-details"><i class="fa fa-dollar-sign"></i> ${hourlyRateStr}</p>
-                <p class="emp-details"><i class="fa fa-calendar-alt"></i> Joined: ${emp.joining_date || 'N/A'}</p>
+                <span class="emp-role-tag">${escapeEmpHtml(emp.Role || 'Staff')}</span>
+                <h3>${escapeEmpHtml(emp.Full_name)}</h3>
+                <p class="emp-details"><i class="fa fa-envelope"></i> ${escapeEmpHtml(emp.Email || 'No email')}</p>
+                <p class="emp-details"><i class="fa fa-dollar-sign"></i> ${escapeEmpHtml(hourlyRateStr)}</p>
+                <p class="emp-details"><i class="fa fa-calendar-alt"></i> Joined: ${escapeEmpHtml(emp.joining_date || 'N/A')}</p>
                 
                 <div class="card-actions">
                     <button class="edit-btn"><i class="fa fa-edit"></i> Edit</button>

@@ -28,19 +28,73 @@ abstract class BaseController
 
             // Determine resource type (image or video)
             $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $mimeType = $finfo->file($filePath);
-            $resourceType = strpos($mimeType, 'video') !== false ? 'video' : 'auto';
+            $mimeType = (string)$finfo->file($filePath);
+            $isVideo = strpos($mimeType, 'video') !== false;
+            $isGif = $mimeType === 'image/gif';
+            $resourceType = $isVideo ? 'video' : 'auto';
 
-            $result = $cloudinary->uploadApi()->upload($filePath, [
+            $uploadOptions = [
                 'folder' => $folder,
-                'resource_type' => $resourceType
-            ]);
+                'resource_type' => $resourceType,
+            ];
 
-            return $result['secure_url'];
+            if ($isVideo) {
+                // Async eager compression so the upload returns fast without blocking serverless timeout
+                $uploadOptions['eager'] = [
+                    [
+                        'width' => 1280,
+                        'crop' => 'limit',
+                        'quality' => 'auto',
+                        'video_codec' => 'auto',
+                        'fetch_format' => 'auto',
+                    ]
+                ];
+                $uploadOptions['eager_async'] = true;
+            } elseif (!$isGif) {
+                // Incoming lossless-quality compression for photos (never upscales, caps huge images at 1600px)
+                $uploadOptions['transformation'] = [
+                    [
+                        'width' => 1600,
+                        'crop' => 'limit',
+                        'quality' => 'auto:good',
+                    ]
+                ];
+            }
+
+            $result = $cloudinary->uploadApi()->upload($filePath, $uploadOptions);
+            $secureUrl = (string)($result['secure_url'] ?? '');
+            if ($secureUrl === '') {
+                return null;
+            }
+
+            // Inject automatic delivery optimization (WebP/AVIF for images, optimal codec/bitrate for videos)
+            $deliveryTransforms = $isVideo ? 'f_auto,q_auto,vc_auto,w_1280' : 'f_auto,q_auto';
+            return $this->optimizeCloudinaryDeliveryUrl($secureUrl, $deliveryTransforms);
         } catch (\Exception $e) {
             error_log("Cloudinary Upload Error: " . $e->getMessage());
             return null;
         }
+    }
+
+    /**
+     * Idempotently injects Cloudinary delivery transformation tokens after /upload/.
+     */
+    protected function optimizeCloudinaryDeliveryUrl(string $url, string $transforms): string
+    {
+        if (strpos($url, 'res.cloudinary.com') === false || strpos($url, '/upload/') === false) {
+            return $url;
+        }
+        $parts = explode('/upload/', $url, 2);
+        if (count($parts) !== 2) {
+            return $url;
+        }
+        $afterUpload = $parts[1];
+        $firstSegment = explode('/', $afterUpload, 2)[0] ?? '';
+        // Skip if transforms are already present right after /upload/
+        if (preg_match('/^(?:(?:[a-z]{1,2}_[^,\/]+)(?:,(?:[a-z]{1,2}_[^,\/]+))*)$/', $firstSegment) && !preg_match('/^v\d+$/', $firstSegment)) {
+            return $url;
+        }
+        return $parts[0] . '/upload/' . $transforms . '/' . $afterUpload;
     }
 
     /**

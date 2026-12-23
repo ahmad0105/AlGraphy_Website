@@ -531,6 +531,22 @@ p {
     height: 100%;
     object-fit: cover;
     z-index: -1;
+    pointer-events: none;
+}
+
+/* Hide Safari/iOS native overlay play button on ambient background videos */
+.hero-bg-video::-webkit-media-controls,
+.hero-bg-video::-webkit-media-controls-start-playback-button,
+.hero-bg-video::-webkit-media-controls-panel,
+.hero-bg-video::-webkit-media-controls-play-button,
+.footer-bg-video::-webkit-media-controls,
+.footer-bg-video::-webkit-media-controls-start-playback-button,
+.footer-bg-video::-webkit-media-controls-panel,
+.footer-bg-video::-webkit-media-controls-play-button {
+    display: none !important;
+    -webkit-appearance: none;
+    opacity: 0 !important;
+    pointer-events: none !important;
 }
 
 /* Subtitle above title */

@@ -103,6 +103,8 @@ const runSiteInit = () => {
         lenis.resize();
         syncAuthState(); // Synchronize UI with user session (skipped for guests)
         playInitialAnimations();
+        initHeroAutoplay();
+        initServiceCardLazyBg();
         initFooterVideoObserver();
         drawConnectionLine();
     };
@@ -323,12 +325,83 @@ function playInitialAnimations() {
 }
 
 /**
+ * initHeroAutoplay() — Safari/iOS-safe autoplay helper for #mainHeroVideo.
+ * Explicitly sets muted/defaultMuted/playsInline and retries on first user gesture
+ * if Safari Low Power Mode defers initial autoplay.
+ */
+function initHeroAutoplay() {
+    const heroVideo = document.getElementById('mainHeroVideo');
+    if (!heroVideo || prefersReducedMotion) return;
+
+    heroVideo.muted = true;
+    heroVideo.defaultMuted = true;
+    heroVideo.playsInline = true;
+    heroVideo.setAttribute('playsinline', '');
+    heroVideo.setAttribute('webkit-playsinline', '');
+    heroVideo.removeAttribute('controls');
+
+    const tryPlay = () => {
+        if (!heroVideo.paused) return;
+        const playPromise = heroVideo.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+                // Retry once on the first user interaction (Safari Low Power Mode fallback)
+                const unlock = () => {
+                    heroVideo.muted = true;
+                    heroVideo.play().catch(() => {});
+                    ['touchstart', 'pointerdown', 'click', 'scroll'].forEach(evt =>
+                        window.removeEventListener(evt, unlock, true)
+                    );
+                };
+                ['touchstart', 'pointerdown', 'click', 'scroll'].forEach(evt =>
+                    window.addEventListener(evt, unlock, { once: true, passive: true, capture: true })
+                );
+            });
+        }
+    };
+
+    tryPlay();
+    if (heroVideo.readyState < 2) {
+        heroVideo.addEventListener('canplay', tryPlay, { once: true });
+    }
+}
+
+/**
+ * initServiceCardLazyBg() — Loads .card-image-bg GIFs only on hover/focus
+ * (since they are opacity: 0 until hovered), saving ~5.5 MB on initial load.
+ */
+function initServiceCardLazyBg() {
+    const cards = document.querySelectorAll('.service-card');
+    cards.forEach(card => {
+        const bg = card.querySelector('.card-image-bg[data-bg]');
+        if (!bg) return;
+
+        const loadBg = () => {
+            const url = bg.getAttribute('data-bg');
+            if (!url) return;
+            bg.style.backgroundImage = `url('${url.replace(/'/g, "\\'")}')`;
+            bg.removeAttribute('data-bg');
+        };
+
+        card.addEventListener('pointerenter', loadBg, { once: true });
+        card.addEventListener('focusin', loadBg, { once: true });
+    });
+}
+
+/**
  * initFooterVideoObserver() — Lazy-loads and plays/pauses .footer-bg-video
  * only when the footer approaches the viewport.
  */
 function initFooterVideoObserver() {
     const footerVideo = document.querySelector('.footer-bg-video');
     if (!footerVideo) return;
+
+    footerVideo.muted = true;
+    footerVideo.defaultMuted = true;
+    footerVideo.playsInline = true;
+    footerVideo.setAttribute('playsinline', '');
+    footerVideo.setAttribute('webkit-playsinline', '');
+    footerVideo.removeAttribute('controls');
 
     let isLoaded = false;
     const loadFooterVideo = () => {

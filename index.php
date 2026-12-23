@@ -449,7 +449,7 @@ function formatHeroTitle($text): string
 
     <!-- ========== 5. HERO SECTION ========== -->
     <header id="home" class="hero-section">
-        <video class="hero-bg-video" id="mainHeroVideo" autoplay loop muted playsinline preload="metadata"<?php if ($heroPoster !== ''): ?> poster="<?php echo htmlspecialchars($heroPoster, ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?>>
+        <video class="hero-bg-video" id="mainHeroVideo" autoplay loop muted playsinline webkit-playsinline disableRemotePlayback preload="auto"<?php if ($heroPoster !== ''): ?> poster="<?php echo htmlspecialchars($heroPoster, ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?>>
             <source src="<?php echo htmlspecialchars($bgVideo, ENT_QUOTES, 'UTF-8'); ?>" type="video/mp4">
         </video>
         <div class="container hero-container">
@@ -521,7 +521,7 @@ function formatHeroTitle($text): string
                         <!-- Card: <?php echo str_replace('-->', '', (string)($svc['Service_Name'] ?? '')); ?> -->
                         <div class="service-card">
                             <div class="card-image-bg"
-                                style="background-image: url('<?php echo htmlspecialchars($svcImg, ENT_QUOTES, 'UTF-8'); ?>');">
+                                data-bg="<?php echo htmlspecialchars($svcImg, ENT_QUOTES, 'UTF-8'); ?>">
                             </div>
                             <div class="card-icon" aria-hidden="true">
                                 <?php if ($safeSvg !== ''): ?>
@@ -626,7 +626,7 @@ function formatHeroTitle($text): string
     <!-- ========== 8. FOOTER SECTION ========== -->
     <footer id="contact" class="footer-section">
         <!-- Background video (lazy loaded & played via IntersectionObserver) -->
-        <video class="footer-bg-video" loop muted playsinline preload="none"<?php if ($footerPoster !== ''): ?> poster="<?php echo htmlspecialchars($footerPoster, ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?> data-src="<?php echo htmlspecialchars($footerVideo, ENT_QUOTES, 'UTF-8'); ?>">
+        <video class="footer-bg-video" loop muted playsinline webkit-playsinline disableRemotePlayback preload="none"<?php if ($footerPoster !== ''): ?> poster="<?php echo htmlspecialchars($footerPoster, ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?> data-src="<?php echo htmlspecialchars($footerVideo, ENT_QUOTES, 'UTF-8'); ?>">
             <source data-src="<?php echo htmlspecialchars($footerVideo, ENT_QUOTES, 'UTF-8'); ?>" type="video/mp4">
         </video>
 

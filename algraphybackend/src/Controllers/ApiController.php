@@ -979,8 +979,8 @@ class ApiController extends BaseController
             $this->sendJson(["status" => "error", "message" => "Method not allowed"], 405);
         }
 
-        $name = htmlspecialchars(strip_tags(trim((string)($_POST['name'] ?? ''))), ENT_QUOTES, 'UTF-8');
-        $phone = htmlspecialchars(strip_tags(trim((string)($_POST['phone'] ?? ''))), ENT_QUOTES, 'UTF-8');
+        $name = strip_tags(trim((string)($_POST['name'] ?? '')));
+        $phone = strip_tags(trim((string)($_POST['phone'] ?? '')));
         $email = filter_var(trim((string)($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
 
         if (empty($name) || empty($phone) || !$email) {

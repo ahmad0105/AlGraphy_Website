@@ -290,7 +290,7 @@ document.getElementById('addServiceForm')?.addEventListener('submit', async (e) 
                 window.fetchAndRenderServices(); 
             }, 1000);
         } else {
-            alert('Error: ' + result.error || result.message);
+            alert('Error: ' + (result.error || result.message || 'Unknown error'));
         }
     } catch (error) {
         console.error('Add Service failed:', error);

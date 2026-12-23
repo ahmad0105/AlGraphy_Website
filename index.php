@@ -387,8 +387,9 @@ function formatHeroTitle($text): string
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/cursor.css">
+    <?php $assetVer = htmlspecialchars(substr((string)(getenv('VERCEL_GIT_COMMIT_SHA') ?: '20261223'), 0, 8), ENT_QUOTES, 'UTF-8'); ?>
+    <link rel="stylesheet" href="css/style.css?v=<?php echo $assetVer; ?>">
+    <link rel="stylesheet" href="css/cursor.css?v=<?php echo $assetVer; ?>">
 </head>
 
 <body>
@@ -750,19 +751,19 @@ function formatHeroTitle($text): string
     </div>
 
     <!-- ========== SCRIPTS ========== -->
-    <script defer src="js/config.js"></script>
-    <script defer src="js/api-service.js"></script>
-    <script defer src="js/utils.js"></script>
+    <script defer src="js/config.js?v=<?php echo $assetVer; ?>"></script>
+    <script defer src="js/api-service.js?v=<?php echo $assetVer; ?>"></script>
+    <script defer src="js/utils.js?v=<?php echo $assetVer; ?>"></script>
     <script defer src="https://cdn.jsdelivr.net/gh/studio-freight/lenis@1.0.29/bundled/lenis.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <script defer src="js/ui-classes.js"></script>
+    <script defer src="js/ui-classes.js?v=<?php echo $assetVer; ?>"></script>
     <script>
         // Inject public-only database payload for JS Modal rendering (no Budget or client_id)
         window.algraphyProjects = <?php echo json_encode($publicProjects, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     </script>
-    <script defer src="js/script.js"></script>
+    <script defer src="js/script.js?v=<?php echo $assetVer; ?>"></script>
 
-    <script defer src="js/cursor-loader.js"></script>
+    <script defer src="js/cursor-loader.js?v=<?php echo $assetVer; ?>"></script>
 </body>
 
 </html>

@@ -253,8 +253,9 @@ if (menuIcon && menuOverlay) {
                 gsap.set(menuLinks, { y: 0, opacity: 1 });
                 gsap.set(".menu-auth-group", { y: 0, opacity: 1 });
             } else {
-                gsap.fromTo(menuLinks, { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.07, duration: 0.4, delay: 0.2 });
-                gsap.fromTo(".menu-auth-group", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, delay: 0.5 });
+                gsap.killTweensOf([menuLinks, ".menu-auth-group"]);
+                gsap.fromTo(menuLinks, { y: 18, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.04, duration: 0.3, delay: 0.08, overwrite: "auto" });
+                gsap.fromTo(".menu-auth-group", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, delay: 0.16, overwrite: "auto" });
             }
             lenis.stop();
         } else {
@@ -699,90 +700,52 @@ cinematicPortfolioItems.forEach((item, index) => {
     const descSpans = splitTextToSpans(desc);
 
     // Alternating direction: Even (0, 2) -> from Left, Odd (1, 3) -> from Right
-    const xStart = index % 2 === 0 ? -150 : 150;
+    const xStart = index % 2 === 0 ? -80 : 80;
 
     // Set initial hidden state
     gsap.set(item, { x: xStart, opacity: 0 });
     if (image) gsap.set(image, { clipPath: "inset(0 0 100% 0)" });
     if (text) gsap.set(text, { opacity: 1 });
 
-    let currentTl = null; // Track item-specific timeline
+    // Fire ONCE with forgiving threshold so cards/titles NEVER get stuck half-hidden or blank
+    observeElement(item, () => {
+        const tl = gsap.timeline();
 
-    // Toggle observer: animate IN on enter, animate OUT (reverse) on exit
-    observeElementToggle(item,
-        // ON ENTER — Slide in + letter-by-letter text
-        () => {
-            if (currentTl) currentTl.kill();
-            gsap.killTweensOf([item, image, ...titleSpans, ...descSpans]);
-            
-            currentTl = gsap.timeline();
+        tl.to(item, {
+            x: 0,
+            opacity: 1,
+            duration: 0.7,
+            ease: "power3.out"
+        });
 
-            // Step 1: Slide entire item in
-            currentTl.to(item, {
-                x: 0,
+        if (image) {
+            tl.to(image, {
+                clipPath: "inset(0 0 0% 0)",
+                duration: 0.65,
+                ease: "power2.out"
+            }, "-=0.45");
+        }
+
+        if (titleSpans.length > 0) {
+            tl.to(titleSpans, {
                 opacity: 1,
-                duration: 1.2,
-                ease: "power3.out"
-            });
+                duration: 0.04,
+                stagger: 0.012,
+                ease: "none",
+                overwrite: "auto"
+            }, "-=0.5");
+        }
 
-            // Step 2: Reveal image top-to-bottom
-            if (image) {
-                currentTl.to(image, {
-                    clipPath: "inset(0 0 0% 0)",
-                    duration: 1.2,
-                    ease: "power2.out"
-                }, "-=0.6");
-            }
-
-            // Step 3: Title letters appear one by one
-            if (titleSpans.length > 0) {
-                currentTl.fromTo(titleSpans, 
-                    { opacity: 0 },
-                    { 
-                        opacity: 1, 
-                        duration: 0.05, 
-                        stagger: 0.02, 
-                        ease: "none",
-                        overwrite: "all" 
-                    }, 
-                    "<0.4"
-                );
-            }
-
-            // Step 4: Description letters appear in strict sequence
-            if (descSpans.length > 0) {
-                currentTl.fromTo(descSpans, 
-                    { opacity: 0 },
-                    { 
-                        opacity: 1, 
-                        duration: 0.05, 
-                        stagger: 0.015, 
-                        ease: "none",
-                        overwrite: "all" 
-                    }, 
-                    ">" // Starts immediately after title finishes
-                );
-            }
-        },
-        // ON EXIT — Reverse all
-        () => {
-            if (currentTl) currentTl.kill();
-            gsap.killTweensOf([item, image, ...titleSpans, ...descSpans]);
-            
-            gsap.to(item, {
-                x: xStart,
-                opacity: 0,
-                duration: 0.8,
-                ease: "power2.in"
-            });
-            if (image) gsap.to(image, { clipPath: "inset(0 0 100% 0)", duration: 0.3, ease: "power2.in" });
-            
-            // Force reset of character spans
-            if (titleSpans.length > 0) gsap.set(titleSpans, { opacity: 0 });
-            if (descSpans.length > 0) gsap.set(descSpans, { opacity: 0 });
-        },
-        { threshold: 0.5 }
-    );
+        if (descSpans.length > 0) {
+            tl.to(descSpans, {
+                opacity: 1,
+                duration: 0.04,
+                stagger: 0.008,
+                ease: "none",
+                overwrite: "auto"
+            }, "-=0.25");
+        }
+    }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
 });
 
 
@@ -808,25 +771,15 @@ if (footerHeadline && !prefersReducedMotion) {
     const footerHeadlineContainer = document.querySelector(".footer-headline");
     if (footerHeadlineContainer) {
         observeElement(footerHeadlineContainer, () => {
-            const tl = gsap.timeline();
-
-            // Step 1: Typing — letters appear dimmed
-            tl.to(".footer-headline h2 span", {
+            const brightColor = getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#ffffff';
+            gsap.to(".footer-headline h2 span", {
                 opacity: 1,
-                duration: 0.1,
-                stagger: 0.04,
-                ease: "none"
-            }, 0);
-
-            // Step 2: Trailing light — letters brighten to white (use CSS variable)
-            const brightColor = getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim();
-            tl.to(".footer-headline h2 span", {
                 color: brightColor,
-                duration: 0.2,
-                stagger: 0.04,
+                duration: 0.25,
+                stagger: 0.02,
                 ease: "power2.out"
-            }, 0.2);
-        }, { threshold: 0.2 });
+            });
+        }, { threshold: 0.05 });
     }
 }
 

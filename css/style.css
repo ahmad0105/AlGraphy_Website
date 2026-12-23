@@ -1058,6 +1058,8 @@ p {
 /* Project grid — 2 columns, full-bleed from one viewport edge to (button radius 65px + 30px screen padding) */
 .project-item {
     position: relative;
+    z-index: 2;
+    background-color: var(--bg-deep);
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 60px;

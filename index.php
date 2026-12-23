@@ -586,18 +586,15 @@ function formatHeroTitle($text): string
                 $i++;
                 if ($i % 2 !== 0) {
                     $sideClass = 'magnetic-project-right';
-                    $svgX = '-300';
                 } else {
                     $sideClass = 'magnetic-project-left';
-                    $svgX = '-80';
                 }
                 $projImg = optimizeCloudinaryUrl(fixUrl($proj['Main_Image'] ?: 'Assets/image/Aura.png'), 'f_auto,q_auto,w_800');
                 $projName = (string)($proj['Project_name'] ?? '');
                 ?>
                 <div class="project-item">
                     <svg class="project-rect-svg" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <rect class="project-rect" x="<?php echo $svgX; ?>" y="-25" width="calc(100% + 375px)"
-                            height="calc(100% + 50px)" rx="50" ry="50" stroke="var(--primary)" stroke-width="2" />
+                        <rect class="project-rect" x="0" y="0" width="100%" height="100%" rx="50" ry="50" stroke="var(--primary)" stroke-width="2" />
                     </svg>
                     <div class="project-image">
                         <img src="<?php echo htmlspecialchars($projImg, ENT_QUOTES, 'UTF-8'); ?>"

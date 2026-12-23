@@ -1044,24 +1044,32 @@ p {
 
 .project-rect-svg {
     position: absolute;
-    top: 0;
-    left: 0;
+    inset: 0;
     width: 100%;
     height: 100%;
-    z-index: -1;
+    z-index: 0;
     pointer-events: none;
     overflow: visible;
 }
 
-/* Project grid — 2 columns, alternating via direction: rtl */
+/* Project grid — 2 columns, alternating via direction: rtl, contained inside borders */
 .project-item {
+    position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 60px;
     align-items: center;
-    margin-bottom: 150px;
+    padding: 45px 95px;
+    margin: 0 70px 120px;
     direction: rtl;
     /* Creates alternating layout with HTML child order */
+}
+
+/* Keep content above decorative SVG border */
+.project-item > .project-image,
+.project-item > .project-text {
+    position: relative;
+    z-index: 1;
 }
 
 /* Force text to LTR despite parent RTL direction */
@@ -1092,9 +1100,10 @@ p {
 
 /* Project title */
 .project-text h3 {
-    font-size: 2.5rem;
+    font-size: clamp(1.8rem, 2.5vw, 2.3rem);
     margin-bottom: 20px;
-    line-height: 1.1;
+    line-height: 1.15;
+    word-break: normal;
 }
 
 .project-tags {
@@ -1125,8 +1134,8 @@ p {
 .magnetic-project-right {
     position: absolute;
     top: 50%;
-    right: -75px;
-    /* Offset to align with SVG border */
+    right: 0;
+    /* Centered exactly on the right SVG border */
     transform: translate(50%, -50%);
     z-index: 10;
 }
@@ -1134,9 +1143,9 @@ p {
 .magnetic-project-left {
     position: absolute;
     top: 50%;
-    left: -210px;
-    /* Offset to align with SVG border */
-    transform: translate(50%, -50%);
+    left: 0;
+    /* Centered exactly on the left SVG border */
+    transform: translate(-50%, -50%);
     z-index: 10;
 }
 
@@ -1772,7 +1781,8 @@ p {
         grid-template-columns: 1fr;
         direction: ltr !important;
         gap: 20px;
-        margin-bottom: 120px;
+        margin: 0 0 120px;
+        padding: 30px 24px 70px;
         /* added margin to leave space for button overflow below */
         text-align: center;
         position: relative;
@@ -1803,25 +1813,24 @@ p {
         display: block;
     }
 
-    /* Override the hardcoded SVG HTML attributes to fit the narrow mobile layout smoothly */
+    /* Fit decorative SVG rect cleanly to mobile/tablet card */
     .project-rect {
-        x: -20px !important;
-        y: -20px !important;
-        width: calc(100% + 40px) !important;
-        height: calc(100% + 60px) !important;
+        x: 0 !important;
+        y: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
     }
 
     /* Centers the VIEW PROJECT button EXACTLY on the bottom line of the SVG rect */
     .magnetic-project-right,
     .magnetic-project-left {
         position: absolute;
-        bottom: -20px;
-        /* Matches the SVG rect bottom line perfectly based on height extensions */
+        bottom: 0;
         left: 50%;
         right: auto;
         top: auto;
         transform: translate(-50%, 50%);
-        /* Centers horizontally, shifts down 50% so its absolute center is on the border */
+        /* Centers horizontally, shifts down 50% so its center sits on the border */
         margin-top: 0;
         z-index: 10;
         display: flex;

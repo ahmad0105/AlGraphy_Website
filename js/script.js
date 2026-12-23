@@ -653,26 +653,27 @@ function splitTextToSpans(el) {
 
     nodes.forEach(node => {
         if (node.nodeType === 3) { // Text node
-            // Split the text, but filter out pure layout whitespace (newlines, tabs)
-            const textContent = node.textContent;
-
-            for (let i = 0; i < textContent.length; i++) {
-                const char = textContent[i];
-                if (char === ' ') {
-                    // Preserve normal spaces as raw text nodes so they collapse naturally
+            // Group characters inside nowrap word wrappers so GSAP never breaks mid-word
+            const parts = node.textContent.replace(/[\r\n\t]+/g, ' ').split(/( +)/);
+            parts.forEach(part => {
+                if (!part) return;
+                if (/^ +$/.test(part)) {
                     el.appendChild(document.createTextNode(' '));
-                } else if (char === '\n' || char === '\r' || char === '\t') {
-                    // Skip layout breaks entirely to avoid animating invisible gaps
-                    continue;
-                } else {
+                    return;
+                }
+                const wordWrap = document.createElement('span');
+                wordWrap.style.display = 'inline-block';
+                wordWrap.style.whiteSpace = 'nowrap';
+                for (let i = 0; i < part.length; i++) {
                     const span = document.createElement('span');
-                    span.textContent = char;
+                    span.textContent = part[i];
                     span.style.display = 'inline-block';
                     span.style.opacity = '0';
-                    el.appendChild(span);
+                    wordWrap.appendChild(span);
                     spans.push(span);
                 }
-            }
+                el.appendChild(wordWrap);
+            });
         } else {
             el.appendChild(node); // Preserve <br> and other elements
         }

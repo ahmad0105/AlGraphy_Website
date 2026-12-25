@@ -513,14 +513,14 @@ p {
     text-align: center;
 }
 
-/* Dark gradient scrim over hero video so white typography pops with WCAG contrast */
+/* Subtle gradient scrim over hero video — preserves sunset vibrancy while keeping white text legible */
 .hero-section::before {
     content: '';
     position: absolute;
     inset: 0;
     background:
-        radial-gradient(ellipse at 50% 42%, rgba(8, 8, 8, 0.52) 0%, rgba(8, 8, 8, 0.72) 100%),
-        linear-gradient(180deg, rgba(8, 8, 8, 0.58) 0%, rgba(8, 8, 8, 0.34) 45%, rgba(8, 8, 8, 0.88) 100%);
+        radial-gradient(ellipse at 50% 42%, rgba(8, 8, 8, 0.22) 0%, rgba(8, 8, 8, 0.38) 100%),
+        linear-gradient(180deg, rgba(8, 8, 8, 0.28) 0%, rgba(8, 8, 8, 0.10) 45%, rgba(8, 8, 8, 0.62) 100%);
     z-index: 0;
     pointer-events: none;
 }

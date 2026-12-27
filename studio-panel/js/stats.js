@@ -14,6 +14,7 @@ class AnalyticsHandler {
         this.masterData = [];
         this.projects = [];
         this.employees = [];
+        this.eventsBound = false;
 
         // Modal Elements
         this.assignModal = document.getElementById('assignProjectModal');
@@ -29,8 +30,11 @@ class AnalyticsHandler {
     }
 
     async init() {
-        // ALWAYS bind events so UI is interactive immediately
-        this.bindEvents();
+        // Bind events only once so refreshes never duplicate listeners
+        if (!this.eventsBound) {
+            this.bindEvents();
+            this.eventsBound = true;
+        }
 
         try {
             const [statsRes, projRes, empRes] = await Promise.all([
@@ -158,8 +162,8 @@ class AnalyticsHandler {
 
         // Modal Controls
         this.openModalBtn.onclick = () => {
-            const modalTitle = this.assignModal.querySelector('h3');
-            if (modalTitle) modalTitle.innerHTML = '<i class="fa fa-users-cog"></i> ASSIGN PROJECT RESOURCES';
+            const modalTitle = document.getElementById('assignModalTitle') || this.assignModal.querySelector('h1, h3');
+            if (modalTitle) modalTitle.innerHTML = '<i class="fa fa-users-cog"></i> Assign Team Resources';
             this.assignModal.style.display = 'flex';
             this.resetAssignmentRows();
         };
@@ -248,12 +252,12 @@ class AnalyticsHandler {
     }
 
     async handleEditAssignments(projectId) {
-        const modalTitle = this.assignModal.querySelector('h3');
+        const modalTitle = document.getElementById('assignModalTitle') || this.assignModal.querySelector('h1, h3');
         try {
             const res = await APIService.fetchProjectAssignments(projectId);
             if (res.status === 'success') {
                 // Branding the modal for EDIT mode
-                if (modalTitle) modalTitle.innerHTML = '<i class="fa fa-edit"></i> UPDATE PROJECT RESOURCE ARCHITECTURE';
+                if (modalTitle) modalTitle.innerHTML = '<i class="fa fa-edit"></i> Update Project Resource Allocation';
                 
                 this.assignModal.style.display = 'flex';
                 document.getElementById('assignProjDropdown').value = projectId;
@@ -290,11 +294,10 @@ class AnalyticsHandler {
         }
     }
 
-    // Updated to support pre-filling and dynamic titles
+    // Updated to support pre-filling and responsive CSS grid layout
     addAssignmentRow(empId = '', hours = '') {
         const row = document.createElement('div');
         row.className = 'assignment-row';
-        row.style = 'display: grid; grid-template-columns: 2fr 1fr 40px; gap: 10px; margin-bottom: 15px; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);';
 
         let empOptions = '<option value="">Select Employee...</option>';
         this.employees.forEach(e => {
@@ -305,13 +308,13 @@ class AnalyticsHandler {
         });
 
         row.innerHTML = `
-            <div class="form-group" style="margin-bottom:0; flex-grow:1;">
+            <div class="form-group" style="margin-bottom:0;">
                 <select name="employees[]" class="emp-select" required>${empOptions}</select>
             </div>
-            <div class="form-group" style="margin-bottom:0; width:80px;">
+            <div class="form-group" style="margin-bottom:0;">
                 <input type="number" step="0.5" name="hours[]" placeholder="Hrs" value="${escapeStatsHtml(hours)}" required>
             </div>
-            <button type="button" class="remove-row" style="background:transparent; color:#ff4d4d; border:none; cursor:pointer; font-size: 1.2rem; display:flex; align-items:center; justify-content:center;"><i class="fa fa-minus-circle"></i></button>
+            <button type="button" class="remove-row" aria-label="Remove resource row" style="background:transparent; color:#ff4d4d; border:none; cursor:pointer; font-size: 1.2rem; display:flex; align-items:center; justify-content:center; padding: 6px;"><i class="fa fa-minus-circle"></i></button>
         `;
 
         row.querySelector('.remove-row').onclick = () => {

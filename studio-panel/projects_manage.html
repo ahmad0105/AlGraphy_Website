@@ -23,15 +23,14 @@
     <!-- External Resources -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../css/libs/fontawesome/css/all.min.css">
 
     <!-- Local Stylesheets -->
-    <link rel="stylesheet" href="../css/style.css">
-    <link rel="stylesheet" href="css/dashboard.css">
-    <link rel="stylesheet" href="css/projects_manage.css">
-    <link rel="stylesheet" href="../css/cursor.css">
+    <link rel="stylesheet" href="css/dashboard.css?v=3">
+    <link rel="stylesheet" href="css/projects_manage.css?v=3">
+    <link rel="stylesheet" href="../css/cursor.css?v=3">
 </head>
 
 
@@ -51,7 +50,7 @@
                 </div>
 
                 <div class="header-actions-wrapper">
-                    <form id="projectHeaderForm" style="display: flex; align-items: center; gap: 15px; height: 100%;">
+                    <form id="projectHeaderForm" class="project-header-form">
                         <!-- 1. Input Part -->
                         <div class="settings-card-inline">
                             <div class="inline-input-group">
@@ -86,7 +85,7 @@
                 <form id="editProjectForm" enctype="multipart/form-data">
                     <input type="hidden" name="id" id="editProjId">
                     
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="modal-row-2">
                         <div class="form-group">
                             <label>Project Title</label>
                             <input type="text" name="Project_name" id="editProjTitleInput" required>
@@ -102,7 +101,7 @@
                         <textarea name="Description" id="editProjDescInput" rows="3"></textarea>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                    <div class="modal-row-3">
                         <div class="form-group">
                             <label>Budget ($)</label>
                             <input type="number" step="0.01" name="Budget" id="editProjBudgetInput">
@@ -124,7 +123,7 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="modal-row-2">
                         <div class="form-group">
                             <label>Start Date</label>
                             <input type="date" name="Start_Date" id="editProjStartInput">
@@ -141,7 +140,7 @@
                             placeholder="Feature 1, Feature 2..."></textarea>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="modal-row-2">
                         <div class="form-group">
                             <label>Main Project Image (Thumbnail)</label>
                             <input type="file" name="project_image" accept="image/*">
@@ -166,8 +165,8 @@
     <script defer src="../js/utils.js"></script>
     <script defer src="../js/ui-classes.js"></script>
     <script defer src="../js/api-service.js"></script>
-    <script defer src="js/projects_manage.js"></script>
-    <script defer src="js/sidebar-loader.js"></script>
+    <script defer src="js/projects_manage.js?v=3"></script>
+    <script defer src="js/sidebar-loader.js?v=3"></script>
     <script defer src="../js/cursor-loader.js"></script>
 </body>
 

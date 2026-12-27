@@ -1,3 +1,14 @@
+:root {
+    --primary: #dc2726;
+    --primary-dark: #b31e1e;
+    --primary-glow: rgba(220, 39, 38, 0.4);
+    --bg-dark: #0a0a0a;
+    --bg-card: #141414;
+    --text-main: #ffffff;
+    --text-dim: #b4b4b4;
+    --border-dim: rgba(255, 255, 255, 0.1);
+}
+
 /**
  * AlGraphy Studio — Projects Management (Clean Streamlined Version)
  * Only project-specific overrides and grid logic.
@@ -35,27 +46,6 @@
 }
 
 /* Inline UI Styles Centralized in Dashboard.css */
-
-/* Inline Header Edit Form */
-.project-header-form {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.proj-card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 12px;
-}
-
-.proj-card-top .proj-tags {
-    margin-bottom: 0;
-}
 
 /* Projects Grid */
 .admin-grid-layout {
@@ -245,11 +235,7 @@
 
 @media (max-width: 768px) {
     .content {
-        padding: 20px 16px;
-    }
-
-    .project-header-form {
-        width: 100%;
+        padding: 20px 15px;
     }
 
     .admin-grid-layout {

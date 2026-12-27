@@ -1,3 +1,14 @@
+:root {
+    --primary: #dc2726;
+    --primary-dark: #b31e1e;
+    --primary-glow: rgba(220, 39, 38, 0.4);
+    --bg-dark: #0a0a0a;
+    --bg-card: #141414;
+    --text-main: #ffffff;
+    --text-dim: #b4b4b4;
+    --border-dim: rgba(255, 255, 255, 0.1);
+}
+
 /* 
  * AlGraphy Studio — Integrated Profile & Footer Styles
  */
@@ -130,10 +141,10 @@
 }
 
 /* 
- * Scoped Form Layout (prevents leaking into unrelated modals)
+ * Simplified Form Layout
+ * Labels and inputs no longer need .form-group wrappers
  */
-.profile-card label,
-#footerModal label {
+label {
     display: block;
     margin-bottom: 8px;
     color: var(--text-secondary);
@@ -143,45 +154,25 @@
     letter-spacing: 0.5px;
 }
 
-.profile-card input[type="text"],
-.profile-card input[type="email"],
-.profile-card input[type="password"],
-.profile-card select,
-#footerModal input[type="text"],
-#footerModal input[type="email"],
-#footerModal input[type="password"],
-#footerModal select {
+input[type="text"],
+input[type="email"],
+input[type="password"],
+select {
     width: 100%;
-    padding: 14px 16px;
+    padding: 16px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border-color);
     border-radius: 14px;
     color: white;
     font-family: inherit;
     transition: 0.3s;
-    margin-bottom: 20px;
+    margin-bottom: 25px; /* Spacing handled directly on inputs */
 }
 
-.profile-card input:focus,
-.profile-card select:focus,
-#footerModal input:focus,
-#footerModal select:focus {
+input:focus,
+select:focus {
     border-color: var(--primary);
     outline: none;
     background: var(--border-dim);
     box-shadow: 0 0 15px var(--primary-glow);
-}
-
-@media (max-width: 640px) {
-    .footer-link-card {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 16px;
-        padding: 18px 20px;
-    }
-
-    .link-actions {
-        width: 100%;
-        justify-content: flex-end;
-    }
 }

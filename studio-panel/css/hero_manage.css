@@ -1,3 +1,14 @@
+:root {
+    --primary: #dc2726;
+    --primary-dark: #b31e1e;
+    --primary-glow: rgba(220, 39, 38, 0.4);
+    --bg-dark: #0a0a0a;
+    --bg-card: #141414;
+    --text-main: #ffffff;
+    --text-dim: #b4b4b4;
+    --border-dim: rgba(255, 255, 255, 0.1);
+}
+
 /**
  * AlGraphy Studio — Hero Management Styles
  * 
@@ -113,13 +124,6 @@
 
 .video-preview-box:hover .upload-overlay {
     opacity: 1;
-}
-
-@media (hover: none), (pointer: coarse) {
-    .upload-overlay {
-        opacity: 1;
-        background: rgba(0, 0, 0, 0.35);
-    }
 }
 
 .upload-overlay label {
@@ -277,9 +281,8 @@
 
     .btn-save-mgmt {
         width: 100%;
-        justify-content: center;
-        padding: 14px 20px;
-        font-size: 0.95rem;
+        padding: 15px 2px;
+        font-size: 0.7rem;
     }
 }
 

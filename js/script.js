@@ -26,7 +26,7 @@
 const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const lenis = new Lenis({
-    duration: prefersReducedMotion ? 0 : 1.0,
+    duration: prefersReducedMotion ? 0 : 1.2,
     easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
     smoothWheel: !prefersReducedMotion,
     orientation: 'vertical',
@@ -205,34 +205,16 @@ async function syncAuthState() {
    =========================================== */
 
 const progressBar = document.querySelector(".scroll-progress-bar");
-const navBarEl = document.querySelector(".nav-bar");
-const heroVideoParallax = document.getElementById("mainHeroVideo");
-const heroContainerParallax = document.querySelector(".hero-container");
 
 /**
- * Unified Lenis scroll choreography:
- * 1. GPU-composited progress bar (scaleX)
- * 2. Frosted-glass compact navbar after 60px
- * 3. Subtle cinematic parallax drift on hero video & content
+ * Scroll Progress Bar — GPU-composited scaleX based on Lenis scroll progress.
  */
-lenis.on('scroll', ({ scroll, limit }) => {
-    if (progressBar) {
+if (progressBar) {
+    lenis.on('scroll', ({ scroll, limit }) => {
         const ratio = limit > 0 ? Math.max(0, Math.min(1, scroll / limit)) : 0;
         gsap.set(progressBar, { scaleX: ratio });
-    }
-    if (navBarEl) {
-        navBarEl.classList.toggle('scrolled', scroll > 60);
-    }
-    if (!prefersReducedMotion && scroll < window.innerHeight * 1.2) {
-        const heroProgress = Math.max(0, Math.min(1, scroll / Math.max(1, window.innerHeight)));
-        if (heroVideoParallax) {
-            gsap.set(heroVideoParallax, { y: scroll * 0.18, scale: 1 + heroProgress * 0.06 });
-        }
-        if (heroContainerParallax) {
-            gsap.set(heroContainerParallax, { y: scroll * 0.12, opacity: Math.max(0, 1 - heroProgress * 1.05) });
-        }
-    }
-});
+    });
+}
 
 
 /* ===========================================
@@ -525,24 +507,36 @@ const servicesSection = document.querySelector(".services-section");
 const tabBtns = document.querySelectorAll(".tab-btn");
 const serviceGrids = document.querySelectorAll(".services-grid");
 
-// One-shot entrance reveal so service cards never flash/disappear when scrolling back up
+// Trigger entrance animation when scrolling to the services section, and exit when leaving
 if (servicesSection && !prefersReducedMotion) {
-    observeElement(servicesSection, () => {
-        const activeGrid = document.querySelector(".services-grid:not(.hidden)");
-        if (activeGrid) {
-            gsap.fromTo(activeGrid.querySelectorAll(".service-card"),
-                { y: 36, opacity: 0 },
-                { y: 0, opacity: 1, duration: 0.65, stagger: 0.08, ease: "power3.out", overwrite: "auto" }
-            );
-        }
-    }, { threshold: 0.1 });
+    observeElementToggle(servicesSection,
+        // onEnter
+        () => {
+            const activeGrid = document.querySelector(".services-grid:not(.hidden)");
+            if (activeGrid) {
+                gsap.fromTo(activeGrid.querySelectorAll(".service-card"),
+                    { y: 50, opacity: 0 },
+                    { y: 0, opacity: 1, duration: 0.8, stagger: 0.15, ease: "power3.out", overwrite: "auto" }
+                );
+            }
+        },
+        // onExit
+        () => {
+            const activeGrid = document.querySelector(".services-grid:not(.hidden)");
+            if (activeGrid) {
+                gsap.to(activeGrid.querySelectorAll(".service-card"),
+                    { y: 50, opacity: 0, duration: 0.5, stagger: 0.1, ease: "power2.in", overwrite: "auto" }
+                );
+            }
+        },
+        { threshold: 0.15 } // Lowered threshold because on mobile the section height is huge
+    );
 }
 
-// --- Tabs Logic (smooth crossfade + lift) ---
+// --- Tabs Logic ---
 
 tabBtns.forEach(btn => {
     btn.addEventListener("click", () => {
-        if (btn.classList.contains("active")) return;
         tabBtns.forEach(b => {
             b.classList.remove("active");
             b.setAttribute("aria-selected", "false");
@@ -555,15 +549,15 @@ tabBtns.forEach(btn => {
         serviceGrids.forEach(grid => {
             if (grid.id === `tab-${targetTab}`) {
                 grid.classList.remove("hidden");
-                grid.classList.add("active");
-                if (!prefersReducedMotion) {
-                    const cards = grid.querySelectorAll(".service-card");
-                    gsap.killTweensOf(cards);
-                    gsap.fromTo(cards,
-                        { y: 24, opacity: 0 },
-                        { y: 0, opacity: 1, duration: 0.45, stagger: 0.06, ease: "power3.out", overwrite: "auto" }
-                    );
-                }
+                setTimeout(() => {
+                    grid.classList.add("active");
+                    if (!prefersReducedMotion) {
+                        gsap.fromTo(grid.querySelectorAll(".service-card"),
+                            { y: 50, opacity: 0 },
+                            { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: "power2.out" }
+                        );
+                    }
+                }, 10);
             } else {
                 grid.classList.add("hidden");
                 grid.classList.remove("active");
@@ -572,65 +566,68 @@ tabBtns.forEach(btn => {
     });
 });
 
-// --- High-FPS Mouse Parallax & Magnetic Effect (gsap.quickTo — zero tween churn) ---
+// --- Mouse Parallax & Magnetic Effect for Cards ---
 const serviceCards = document.querySelectorAll(".service-card");
-const finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
 
 serviceCards.forEach((card) => {
     const cardBg = card.querySelector(".card-image-bg");
 
-    if (cardBg && !prefersReducedMotion && finePointer) {
-        const bgX = gsap.quickTo(cardBg, "x", { duration: 0.45, ease: "power3.out" });
-        const bgY = gsap.quickTo(cardBg, "y", { duration: 0.45, ease: "power3.out" });
-        const cardX = gsap.quickTo(card, "x", { duration: 0.35, ease: "power3.out" });
-        const cardY = gsap.quickTo(card, "y", { duration: 0.35, ease: "power3.out" });
-        const cardScale = gsap.quickTo(card, "scale", { duration: 0.35, ease: "power3.out" });
-
+    if (cardBg && !prefersReducedMotion) {
+        // Mouse move: parallax background + magnetic card movement
         card.addEventListener("mousemove", (e) => {
             const rect = card.getBoundingClientRect();
             const x = e.clientX - rect.left - rect.width / 2;
             const y = e.clientY - rect.top - rect.height / 2;
 
-            bgX(-x * 0.08);
-            bgY(-y * 0.08);
-            cardX(x * 0.12);
-            cardY(y * 0.12);
+            // Background parallax (opposite direction)
+            gsap.to(cardBg, {
+                x: -x * 0.1,
+                y: -y * 0.1,
+                duration: 0.5,
+                ease: "power2.out"
+            });
+
+            // Card magnetic attraction
+            gsap.to(card, {
+                x: x * 0.2,
+                y: y * 0.2,
+                duration: 0.3,
+                ease: "power2.out"
+            });
         });
 
+        // Mouse enter: show background with zoom
         card.addEventListener("mouseenter", () => {
-            cardScale(1.03);
-            gsap.to(cardBg, { opacity: 1, scale: 1.08, duration: 0.45, ease: "power2.out", overwrite: "auto" });
+            gsap.to(cardBg, {
+                opacity: 1,
+                scale: 1.1,
+                duration: 0.5,
+                ease: "power2.out"
+            });
         });
 
+        // Mouse leave: reset everything
         card.addEventListener("mouseleave", () => {
-            bgX(0);
-            bgY(0);
-            cardScale(1);
-            gsap.to(cardBg, { opacity: 0, scale: 1, duration: 0.4, ease: "power2.out", overwrite: "auto" });
-            gsap.to(card, { x: 0, y: 0, duration: 0.7, ease: "elastic.out(1, 0.35)", overwrite: "auto" });
+            // Reset background
+            gsap.to(cardBg, {
+                opacity: 0,
+                scale: 1,
+                x: 0,
+                y: 0,
+                duration: 0.5,
+                ease: "power2.out"
+            });
+
+            // Reset card position with elastic bounce
+            gsap.to(card, {
+                x: 0,
+                y: 0,
+                duration: 0.8,
+                ease: "elastic.out(1, 0.3)"
+            });
         });
     }
 });
-
-// --- Magnetic Effect on Portfolio "VIEW PROJECT" Buttons ---
-if (!prefersReducedMotion && finePointer) {
-    document.querySelectorAll(".magnetic-project-btn").forEach((btn) => {
-        const bX = gsap.quickTo(btn, "x", { duration: 0.3, ease: "power3.out" });
-        const bY = gsap.quickTo(btn, "y", { duration: 0.3, ease: "power3.out" });
-
-        btn.addEventListener("mousemove", (e) => {
-            const rect = btn.getBoundingClientRect();
-            const x = e.clientX - rect.left - rect.width / 2;
-            const y = e.clientY - rect.top - rect.height / 2;
-            bX(x * 0.32);
-            bY(y * 0.32);
-        });
-
-        btn.addEventListener("mouseleave", () => {
-            gsap.to(btn, { x: 0, y: 0, duration: 0.65, ease: "elastic.out(1, 0.35)", overwrite: "auto" });
-        });
-    });
-}
 
 
 /* ===========================================
@@ -1277,13 +1274,13 @@ function drawConnectionLine() {
     }
 }
 
-// the function responsible for drawing the line locked to Lenis smooth scroll
-function updateLineDraw(scrollOverride) {
+// the function responsible for drawing the line with the scroll
+function updateLineDraw() {
     const path = document.getElementById('dynamic-path');
     if (!path || globalPathLength === 0) return;
 
-    // Use Lenis lerped scroll value directly so the red line glides without jitter
-    const scrollY = (typeof scrollOverride === 'number') ? scrollOverride : window.scrollY;
+    // scroll position
+    const scrollY = window.scrollY;
     const windowHeight = window.innerHeight;
 
     // when the line start to draw
@@ -1315,12 +1312,12 @@ const resizeObserver = new ResizeObserver(() => {
 });
 resizeObserver.observe(document.body);
 
-// 3. connect the line draw directly to Lenis scroll position
+// 3. connect the line draw to the lenis scroll
 if (typeof lenis !== 'undefined') {
-    lenis.on('scroll', ({ scroll }) => updateLineDraw(scroll));
+    lenis.on('scroll', updateLineDraw);
 } else {
     // fallback code in case lenis didn't work
-    window.addEventListener('scroll', () => updateLineDraw(window.scrollY));
+    window.addEventListener('scroll', updateLineDraw);
 }
 
 

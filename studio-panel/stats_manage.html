@@ -9,11 +9,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Master Analytics | AlGraphy Admin</title>
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/libs/fontawesome/css/all.min.css">
-    <link rel="stylesheet" href="css/dashboard.css?v=3">
-    <link rel="stylesheet" href="css/stats_manage.css?v=3">
-    <link rel="stylesheet" href="../css/cursor.css?v=3">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/stats_manage.css">
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="../css/cursor.css">
 </head>
 
 <body>
@@ -38,7 +41,7 @@
                         <input type="text" id="globalSearch" placeholder="Search projects or employees...">
                     </div>
 
-                    <button class="add-svc-btn" id="openAssignModalBtn">
+                    <button class="add-svc-btn" id="openAssignModalBtn" style="margin-left: auto;">
                         <i class="fa fa-tasks"></i> ASSIGN THE PROJECT
                     </button>
 
@@ -69,7 +72,7 @@
                 <button class="close-modal" id="closeAssignModal">&times;</button>
                 <div class="workspace-header premium-indicator">
                     <div class="header-titles">
-                        <h1 id="assignModalTitle">Assign Team Resources</h1>
+                        <h1>Assign Team Resources</h1>
                         <p>Link employees to projects and record their deployment hours.</p>
                     </div>
                 </div>
@@ -85,7 +88,7 @@
                     <div id="assignmentRows">
                         <label style="display: block; margin-bottom: 15px; color: var(--text-white); font-weight: 700;">Resource Allocation</label>
                         <!-- Dynamic Rows Injected by JS -->
-                        <div class="assignment-row">
+                        <div class="assignment-row" style="display: grid; grid-template-columns: 2fr 1fr 40px; gap: 10px; margin-bottom: 10px;">
                             <select name="employees[]" class="emp-select" required>
                                 <option value="">Select Employee...</option>
                             </select>
@@ -111,8 +114,8 @@
     <script defer src="../js/utils.js"></script>
     <script defer src="../js/ui-classes.js"></script>
     <script defer src="../js/api-service.js"></script>
-    <script defer src="js/stats.js?v=3"></script>
-    <script defer src="js/sidebar-loader.js?v=3"></script>
+    <script defer src="js/stats.js"></script>
+    <script defer src="js/sidebar-loader.js"></script>
     <script defer src="../js/cursor-loader.js"></script>
 </body>
 

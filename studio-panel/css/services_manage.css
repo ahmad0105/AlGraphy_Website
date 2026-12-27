@@ -1,14 +1,3 @@
-:root {
-    --primary: #dc2726;
-    --primary-dark: #b31e1e;
-    --primary-glow: rgba(220, 39, 38, 0.4);
-    --bg-dark: #0a0a0a;
-    --bg-card: #141414;
-    --text-main: #ffffff;
-    --text-dim: #b4b4b4;
-    --border-dim: rgba(255, 255, 255, 0.1);
-}
-
 /* 
    AlGraphy Studio — Services Management Styles
    Premium Dark Mode Admin UI
@@ -77,8 +66,15 @@
 
 @media (max-width: 768px) {
     .manage-container {
-        padding: 20px 15px;
+        padding: 20px 16px;
         /* More space for cards */
+    }
+
+    .workspace-header,
+    .header-flex {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
     }
 
     .admin-services-grid {
@@ -87,16 +83,22 @@
     }
 
     .svc-preview {
-        height: 250px;
-        /* Taller image for better impact */
+        height: 220px;
     }
 
     .svc-info {
-        padding: 30px 20px;
+        padding: 24px 20px;
     }
 
     .svc-info h3 {
-        font-size: 1.5rem;
+        font-size: 1.35rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
     }
 }
 
@@ -235,9 +237,10 @@
     background: var(--bg-card);
     width: 100%;
     max-width: 750px;
-    border-radius: 30px;
+    max-height: 90vh;
+    border-radius: 26px;
     border: 1px solid var(--border-color);
-    padding: 45px;
+    padding: 36px;
     position: relative;
     overflow-y: auto;
 }

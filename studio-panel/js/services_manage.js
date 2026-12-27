@@ -39,25 +39,25 @@ function renderServicesAdmin(categories, container) {
     categories.forEach(cat => {
         // Category Header with Edit Action
         const catHeader = document.createElement('div');
+        catHeader.className = 'category-header-bar';
         catHeader.style.gridColumn = '1 / -1';
-        catHeader.style.marginTop = '40px';
-        catHeader.style.marginBottom = '20px';
-        catHeader.style.display = 'flex';
-        catHeader.style.alignItems = 'center';
-        catHeader.style.gap = '15px';
+        catHeader.style.marginTop = '36px';
 
         catHeader.innerHTML = `
-            <h2 style="color:var(--primary); font-size:1.3rem; border-bottom:1px solid var(--border-color); padding-bottom:10px; flex-grow:1;">
-                ${escapeServiceHtml(cat.name)} Section
-            </h2>
-            <div style="display: flex; gap: 10px;">
-                <button class="edit-cat-btn" style="background:transparent; border:1px solid var(--border-color); color:#fff; padding:8px 12px; border-radius:8px; cursor:pointer; transition:0.3s; font-size:0.8rem;">
-                    <i class="fa fa-edit"></i> Edit
+            <div class="cat-title-group">
+                <h2 style="color: var(--primary);">
+                    ${escapeServiceHtml(cat.name)} Section
+                </h2>
+                <span class="cat-badge">${cat.services ? cat.services.length : 0} services</span>
+            </div>
+            <div class="cat-actions">
+                <button type="button" class="cat-btn-icon edit-cat-btn" title="Edit Section">
+                    <i class="fa fa-edit"></i>
                 </button>
-                <button class="delete-cat-btn" style="background:rgba(255,0,0,0.1); border:1px solid rgba(255,0,0,0.3); color:#ff5555; padding:8px 12px; border-radius:8px; cursor:pointer; transition:0.3s; font-size:0.8rem;">
-                    <i class="fa fa-trash"></i> Delete
+                <button type="button" class="cat-btn-icon danger delete-cat-btn" title="Delete Section">
+                    <i class="fa fa-trash"></i>
                 </button>
-                <button class="add-service-btn" style="background:var(--primary); border:none; color:#fff; padding:8px 12px; border-radius:8px; cursor:pointer; transition:0.3s; font-size:0.8rem; font-weight:600;">
+                <button type="button" class="add-svc-btn add-service-btn" style="padding: 8px 14px; font-size: 0.78rem;">
                     <i class="fa fa-plus"></i> Add Service
                 </button>
             </div>

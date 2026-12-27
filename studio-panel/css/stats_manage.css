@@ -1,14 +1,3 @@
-:root {
-    --primary: #dc2726;
-    --primary-dark: #b31e1e;
-    --primary-glow: rgba(220, 39, 38, 0.4);
-    --bg-dark: #0a0a0a;
-    --bg-card: #141414;
-    --text-main: #ffffff;
-    --text-dim: #b4b4b4;
-    --border-dim: rgba(255, 255, 255, 0.1);
-}
-
 /**
  * AlGraphy Studio - Stats Page Styles
  * Adheres to the dark glassmorphic, red neon design system
@@ -177,4 +166,52 @@
     padding: 60px;
     text-align: center;
     color: var(--text-muted);
+}
+
+/* Assignment Row in Modal */
+.assignment-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(80px, 1fr) 40px;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+    padding: 10px;
+    border: 1px solid var(--border-dim);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.025);
+}
+
+/* Responsive Stats Layout */
+@media (max-width: 900px) {
+    .manage-container {
+        padding: 20px 16px;
+    }
+
+    .stats-controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .search-box,
+    .filter-box {
+        width: 100%;
+    }
+
+    .search-box input,
+    .filter-box select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .stats-controls .add-svc-btn {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .assignment-row {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 14px;
+    }
 }

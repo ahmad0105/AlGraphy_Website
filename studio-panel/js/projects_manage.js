@@ -99,7 +99,7 @@ function renderProjectsAdmin(projects, container) {
         card.innerHTML = `
             <img src="${safeImg}" class="proj-preview" alt="${escapeProjectHtml(proj.Project_name || '')}">
             <div class="proj-info">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div class="proj-card-top">
                    <span class="proj-tags">#${index + 1} | ${escapeProjectHtml(proj.Service_Category || 'General')}</span>
                    <span class="proj-status-tag ${statusClass}">${escapeProjectHtml(statusValue)}</span>
                 </div>

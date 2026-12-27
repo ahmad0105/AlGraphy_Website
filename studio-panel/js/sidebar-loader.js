@@ -110,8 +110,51 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // 3. Re-bind Logout Event (since the button was just added to DOM)
             bindLogoutEvent();
+
+            // 4. Bind Mobile Drawer Toggle & Close Handlers
+            bindMobileDrawer();
         })
         .catch(err => console.error("Critical: Sidebar failed to load.", err));
+
+    /**
+     * Mobile slide-out drawer behavior (<= 900px).
+     */
+    function bindMobileDrawer() {
+        const toggleBtn = document.getElementById('mobileMenuToggle');
+        const closeBtn = document.getElementById('mobileMenuClose');
+        const sidebar = document.getElementById('panelSidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+
+        if (!sidebar || !toggleBtn || !backdrop) return;
+
+        function setDrawerOpen(open) {
+            sidebar.classList.toggle('drawer-open', open);
+            backdrop.classList.toggle('active', open);
+            toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            document.body.classList.toggle('drawer-locked', open);
+        }
+
+        toggleBtn.addEventListener('click', () => {
+            const isOpen = sidebar.classList.contains('drawer-open');
+            setDrawerOpen(!isOpen);
+        });
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => setDrawerOpen(false));
+        }
+
+        backdrop.addEventListener('click', () => setDrawerOpen(false));
+
+        sidebar.querySelectorAll('.nav-item a').forEach(link => {
+            link.addEventListener('click', () => setDrawerOpen(false));
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && sidebar.classList.contains('drawer-open')) {
+                setDrawerOpen(false);
+            }
+        });
+    }
 
     /**
      * Detect current filename and match it with sidebar data-page attributes.

@@ -548,18 +548,18 @@ if (servicesSection && !prefersReducedMotion) {
                 const cards = activeGrid.querySelectorAll(".service-card");
                 gsap.killTweensOf(cards);
                 gsap.to(cards, {
-                    y: 80,
-                    scale: 0.92,
-                    rotationX: 10,
+                    y: 110,
+                    scale: 0.88,
+                    rotationX: 14,
                     opacity: 0,
-                    duration: 0.75,
-                    stagger: 0.08,
-                    ease: "power3.in",
+                    duration: 0.9,
+                    stagger: 0.12,
+                    ease: "power2.inOut",
                     overwrite: "auto"
                 });
             }
         },
-        { threshold: 0.12 } // Lowered threshold because on mobile the section height is huge
+        { threshold: 0.2 } // Trigger exit while cards are still clearly visible
     );
 }
 
@@ -825,40 +825,40 @@ cinematicPortfolioItems.forEach((item, index) => {
             activeTl = gsap.timeline();
 
             if (actionBtn) {
-                activeTl.to(actionBtn, { scale: 0.5, opacity: 0, duration: 0.3, ease: "power2.in", overwrite: "auto" });
+                activeTl.to(actionBtn, { scale: 0.4, opacity: 0, duration: 0.4, ease: "power2.in", overwrite: "auto" });
             }
             if (descSpans.length > 0) {
-                activeTl.to(descSpans, { opacity: 0, duration: 0.25, ease: "power1.in", overwrite: "auto" }, "<");
+                activeTl.to(descSpans, { opacity: 0, duration: 0.3, ease: "power1.in", overwrite: "auto" }, "<");
             }
             if (titleSpans.length > 0) {
-                activeTl.to(titleSpans, { opacity: 0, duration: 0.25, ease: "power1.in", overwrite: "auto" }, "<");
+                activeTl.to(titleSpans, { opacity: 0, duration: 0.35, ease: "power1.in", overwrite: "auto" }, "<");
             }
             if (image) {
                 activeTl.to(image, {
                     clipPath: "inset(0 0 100% 0)",
-                    duration: 0.6,
-                    ease: "power3.in",
+                    duration: 0.75,
+                    ease: "power2.inOut",
                     overwrite: "auto"
                 }, "<");
             }
             if (imgEl) {
                 activeTl.to(imgEl, {
-                    scale: 1.15,
-                    duration: 0.6,
-                    ease: "power3.in",
+                    scale: 1.18,
+                    duration: 0.75,
+                    ease: "power2.inOut",
                     overwrite: "auto"
                 }, "<");
             }
             activeTl.to(item, {
-                x: xStart,
-                scale: 0.94,
+                x: index % 2 === 0 ? -180 : 180,
+                scale: 0.9,
                 opacity: 0,
-                duration: 0.8,
-                ease: "power3.in",
+                duration: 0.95,
+                ease: "power2.inOut",
                 overwrite: "auto"
-            }, "-=0.45");
+            }, "-=0.55");
         },
-        { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }
+        { threshold: 0.3, rootMargin: '-40px 0px -40px 0px' }
     );
 });
 

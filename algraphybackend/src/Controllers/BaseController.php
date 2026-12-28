@@ -50,8 +50,8 @@ abstract class BaseController
                     ]
                 ];
                 $uploadOptions['eager_async'] = true;
-            } elseif (!$isGif) {
-                // Convert every newly uploaded photo to WebP automatically on upload
+            } elseif (str_starts_with($mimeType, 'image/') && !$isGif && $mimeType !== 'image/svg+xml') {
+                // Convert every newly uploaded raster photo to WebP automatically on upload
                 // (never upscales, caps huge images at 1600px, lossless-like quality)
                 $uploadOptions['format'] = 'webp';
                 $uploadOptions['transformation'] = [

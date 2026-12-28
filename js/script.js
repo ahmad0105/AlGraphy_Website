@@ -145,9 +145,12 @@ function optimizeAvatarUrl(url) {
     if (!url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url;
     const parts = url.split('/upload/');
     if (parts.length < 2) return url;
-    const rest = parts.slice(1).join('/upload/').replace(/^\/+/, '');
-    if (/^f_auto,q_auto,w_64,h_64/.test(rest)) return url;
-    return `${parts[0]}/upload/f_auto,q_auto,w_64,h_64,c_fill,g_face/${rest}`;
+    const segments = parts.slice(1).join('/upload/').replace(/^\/+/, '').split('/');
+    const txToken = /^[a-z]{1,3}_[a-zA-Z0-9._:+-]+(?:,[a-z]{1,3}_[a-zA-Z0-9._:+-]+)*$/i;
+    while (segments.length > 1 && !/^v\d+$/.test(segments[0]) && txToken.test(segments[0])) {
+        segments.shift();
+    }
+    return `${parts[0]}/upload/f_auto,q_auto,w_64,h_64,c_fill,g_face/${segments.join('/')}`;
 }
 
 /**

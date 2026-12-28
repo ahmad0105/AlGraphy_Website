@@ -207,7 +207,7 @@ class DashboardHandler {
                 const latestFive = data.employees.slice(0, 5);
                 
                 latestFive.forEach(emp => {
-                    const cloudDefault = 'https://res.cloudinary.com/virgvitp/image/upload/v1776688393/izxyozx3bjl3tmeoh4np.jpg';
+                    const cloudDefault = 'https://res.cloudinary.com/virgvitp/image/upload/f_auto,q_auto,w_96,h_96,c_fill,g_face/v1776688393/izxyozx3bjl3tmeoh4np.jpg';
                     const localFallback = '../Assets/image/default_avatar.png';
                     const rawAvatar = emp.profile_pic || cloudDefault;
                     const avatarPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
@@ -261,16 +261,16 @@ class DashboardHandler {
 
                 res.projects.forEach((proj, index) => {
                     const imgPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
-                        ? Utils.resolveAssetUrl(proj.Main_Image, '../Assets/image/Aura.png')
-                        : (proj.Main_Image || '../Assets/image/Aura.png');
+                        ? Utils.resolveAssetUrl(proj.Main_Image, '../Assets/image/Aura.webp')
+                        : (proj.Main_Image || '../Assets/image/Aura.webp');
                     
-                    const safeImg = escapeDashboardHtml(sanitizeDashboardUrl(imgPath, '../Assets/image/Aura.png'));
+                    const safeImg = escapeDashboardHtml(sanitizeDashboardUrl(imgPath, '../Assets/image/Aura.webp'));
                     const safeProjName = escapeDashboardHtml(proj.Project_name);
                     const containerClass = `img-${['one','two','three','four','five','six'][index] || 'one'}`;
 
                     const itemHtml = `
                         <div class="image-container ${containerClass}">
-                            <img loading="lazy" src="${safeImg}" alt="${safeProjName}" style="width:100%; height:100%; object-fit:cover;" />
+                            <img loading="lazy" src="${safeImg}" alt="${safeProjName}" style="width:100%; height:100%; object-fit:cover;" onerror="this.onerror=null; this.src='../Assets/image/Aura.webp';" />
                             <div class="overlay"><h3>${safeProjName}</h3></div>
                         </div>
                     `;

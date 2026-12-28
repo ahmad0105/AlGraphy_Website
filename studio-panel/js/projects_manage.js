@@ -85,7 +85,7 @@ function renderProjectsAdmin(projects, container) {
         const statusClass = `status-${String(statusValue).toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
 
         card.innerHTML = `
-            <img src="${safeImg}" class="proj-preview" alt="${escapeProjectHtml(proj.Project_name || '')}">
+            <img src="${safeImg}" class="proj-preview" alt="${escapeProjectHtml(proj.Project_name || '')}" onerror="this.onerror=null; this.src='../Assets/image/Aura.webp';">
             <div class="proj-info">
                 <div class="proj-card-top">
                    <span class="proj-tags">#${index + 1} | ${escapeProjectHtml(proj.Service_Category || 'General')}</span>

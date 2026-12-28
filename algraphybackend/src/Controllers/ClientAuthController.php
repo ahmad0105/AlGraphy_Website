@@ -211,7 +211,8 @@ class ClientAuthController extends BaseController
                         $profilePicPath = $cloudUrl;
                         @unlink($localPath);
                     } else {
-                        $profilePicPath = 'uploads/' . $fileName;
+                        $savedPath = $this->convertLocalImageToWebp($localPath);
+                        $profilePicPath = 'uploads/' . basename($savedPath);
                     }
                 } else {
                     $this->errorResponse("Failed to save image.", 500);

@@ -137,6 +137,20 @@ if (document.readyState === 'loading') {
 }
 
 /**
+ * optimizeAvatarUrl() — Serves a tiny 64×64 WebP/AVIF avatar via Cloudinary
+ * instead of decoding a 1024×1024 image for a 28×28 header circle.
+ */
+function optimizeAvatarUrl(url) {
+    if (!url || typeof url !== 'string') return 'Assets/image/default_avatar.png';
+    if (!url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url;
+    const parts = url.split('/upload/');
+    if (parts.length < 2) return url;
+    const rest = parts.slice(1).join('/upload/').replace(/^\/+/, '');
+    if (/^f_auto,q_auto,w_64,h_64/.test(rest)) return url;
+    return `${parts[0]}/upload/f_auto,q_auto,w_64,h_64,c_fill,g_face/${rest}`;
+}
+
+/**
  * syncAuthState() — Header UI synchronization with authentication status.
  * Uses non-sensitive localStorage flag because PHPSESSID is HttpOnly.
  */
@@ -184,7 +198,8 @@ async function syncAuthState() {
 
             if (userName) userName.innerText = response.user.full_name || 'Account';
             if (userAvatar) {
-                userAvatar.src = response.user.profile_image || 'Assets/image/default_avatar.png';
+                const rawAvatar = response.user.profile_image || 'Assets/image/default_avatar.png';
+                userAvatar.src = optimizeAvatarUrl(rawAvatar);
             }
         } else {
             // Clear stale hint on auth failure / 401 (isSystemError === false)
@@ -210,8 +225,11 @@ const progressBar = document.querySelector(".scroll-progress-bar");
  * Scroll Progress Bar — GPU-composited scaleX based on Lenis scroll progress.
  */
 if (progressBar) {
+    let lastProgressRatio = -1;
     lenis.on('scroll', ({ scroll, limit }) => {
         const ratio = limit > 0 ? Math.max(0, Math.min(1, scroll / limit)) : 0;
+        if (Math.abs(ratio - lastProgressRatio) < 0.0005) return;
+        lastProgressRatio = ratio;
         gsap.set(progressBar, { scaleX: ratio });
     });
 }
@@ -242,6 +260,7 @@ if (menuIcon && menuOverlay) {
         menuIcon.classList.toggle("menu-active", isMenuOpen);
         menuIcon.setAttribute("aria-expanded", String(isMenuOpen));
         menuOverlay.setAttribute("aria-hidden", String(!isMenuOpen));
+        menuOverlay.inert = !isMenuOpen;
 
         // Animate overlay visibility
         gsap.to(menuOverlay, {
@@ -335,9 +354,9 @@ function playInitialAnimations() {
 }
 
 /**
- * initHeroAutoplay() — Safari/iOS-safe autoplay helper for #mainHeroVideo.
- * Explicitly sets muted/defaultMuted/playsInline and retries on first user gesture
- * if Safari Low Power Mode defers initial autoplay.
+ * initHeroAutoplay() — Safari/iOS-safe autoplay + battery-saving pause helper for #mainHeroVideo.
+ * Pauses decoding when scrolled off-screen, when the browser tab is hidden, or when the
+ * showreel modal is open; resumes smoothly when visible again.
  */
 function initHeroAutoplay() {
     const heroVideo = document.getElementById('mainHeroVideo');
@@ -355,13 +374,21 @@ function initHeroAutoplay() {
     heroVideo.setAttribute('webkit-playsinline', '');
     heroVideo.removeAttribute('controls');
 
+    let isHeroVisible = true;
+
+    const shouldPlayHero = () => {
+        const modalOpen = Boolean(document.querySelector('.video-modal.active'));
+        return isHeroVisible && !document.hidden && !modalOpen;
+    };
+
     const tryPlay = () => {
-        if (!heroVideo.paused) return;
+        if (!shouldPlayHero() || !heroVideo.paused) return;
         const playPromise = heroVideo.play();
         if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {
                 // Retry once on the first user interaction (Safari Low Power Mode fallback)
                 const unlock = () => {
+                    if (!shouldPlayHero()) return;
                     heroVideo.muted = true;
                     heroVideo.play().catch(() => {});
                     ['touchstart', 'pointerdown', 'click', 'scroll'].forEach(evt =>
@@ -375,10 +402,32 @@ function initHeroAutoplay() {
         }
     };
 
+    const syncHeroPlayback = () => {
+        if (shouldPlayHero()) {
+            tryPlay();
+        } else if (!heroVideo.paused) {
+            heroVideo.pause();
+        }
+    };
+
+    window.__syncHeroVideoPlayback = syncHeroPlayback;
+
     tryPlay();
     if (heroVideo.readyState < 2) {
         heroVideo.addEventListener('canplay', tryPlay, { once: true });
     }
+
+    if ('IntersectionObserver' in window) {
+        const heroObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                isHeroVisible = entry.isIntersecting;
+                syncHeroPlayback();
+            });
+        }, { threshold: 0.05 });
+        heroObserver.observe(heroVideo);
+    }
+
+    document.addEventListener('visibilitychange', syncHeroPlayback);
 }
 
 /**
@@ -419,6 +468,7 @@ function initFooterVideoObserver() {
     footerVideo.removeAttribute('controls');
 
     let isLoaded = false;
+    let isFooterVisible = false;
     const loadFooterVideo = () => {
         if (isLoaded) return;
         isLoaded = true;
@@ -434,26 +484,31 @@ function initFooterVideoObserver() {
         }
     };
 
+    const syncFooterPlayback = () => {
+        if (isFooterVisible && !document.hidden && !prefersReducedMotion) {
+            loadFooterVideo();
+            footerVideo.play().catch(() => {});
+        } else if (isLoaded && !footerVideo.paused) {
+            footerVideo.pause();
+        }
+    };
+
     if (!('IntersectionObserver' in window)) {
-        loadFooterVideo();
-        if (!prefersReducedMotion) footerVideo.play().catch(() => {});
+        isFooterVisible = true;
+        syncFooterPlayback();
+        document.addEventListener('visibilitychange', syncFooterPlayback);
         return;
     }
 
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                loadFooterVideo();
-                if (!prefersReducedMotion) {
-                    footerVideo.play().catch(() => {});
-                }
-            } else if (isLoaded) {
-                footerVideo.pause();
-            }
+            isFooterVisible = entry.isIntersecting;
+            syncFooterPlayback();
         });
     }, { rootMargin: '200px', threshold: 0 });
 
     observer.observe(footerVideo);
+    document.addEventListener('visibilitychange', syncFooterPlayback);
 }
 
 
@@ -475,6 +530,7 @@ if (watchBtn && videoModal && showreelVideo) {
         if (open) {
             previousVideoFocus = document.activeElement;
             videoModal.classList.add("active");
+            if (window.__syncHeroVideoPlayback) window.__syncHeroVideoPlayback();
             lenis.stop();
             showreelVideo.play().catch(() => {});
 
@@ -494,6 +550,7 @@ if (watchBtn && videoModal && showreelVideo) {
                 videoModal.classList.remove("active");
                 showreelVideo.pause();
                 showreelVideo.currentTime = 0;
+                if (window.__syncHeroVideoPlayback) window.__syncHeroVideoPlayback();
                 lenis.start();
                 if (previousVideoFocus && typeof previousVideoFocus.focus === 'function') {
                     previousVideoFocus.focus();
@@ -598,19 +655,23 @@ tabBtns.forEach(btn => {
 
 // --- Mouse Parallax & Magnetic Effect for Cards ---
 const serviceCards = document.querySelectorAll(".service-card");
+const cardRectCache = new WeakMap();
 
-serviceCards.forEach((card) => {
-    const cardBg = card.querySelector(".card-image-bg");
+if (serviceCards.length > 0 && !prefersReducedMotion) {
+    // Single shared scroll/resize invalidator instead of 2 listeners per card
+    const invalidateAllCardRects = () => {
+        serviceCards.forEach(c => cardRectCache.delete(c));
+    };
+    window.addEventListener("scroll", invalidateAllCardRects, { passive: true });
+    window.addEventListener("resize", invalidateAllCardRects, { passive: true });
 
-    if (cardBg && !prefersReducedMotion) {
-        let cachedRect = null;
-        const invalidateRect = () => { cachedRect = null; };
-        window.addEventListener("scroll", invalidateRect, { passive: true });
-        window.addEventListener("resize", invalidateRect, { passive: true });
+    serviceCards.forEach((card) => {
+        const cardBg = card.querySelector(".card-image-bg");
+        if (!cardBg) return;
 
         // Mouse enter: cache bounding rect and show background with zoom + subtle card scale
         card.addEventListener("mouseenter", () => {
-            cachedRect = card.getBoundingClientRect();
+            cardRectCache.set(card, card.getBoundingClientRect());
             gsap.to(cardBg, {
                 opacity: 1,
                 scale: 1.1,
@@ -628,7 +689,7 @@ serviceCards.forEach((card) => {
 
         // Mouse move: parallax background + magnetic card movement (pure gsap.to avoids GSAP 3.12.2 quickTo resetTo recursion bug)
         card.addEventListener("mousemove", (e) => {
-            const rect = cachedRect || card.getBoundingClientRect();
+            const rect = cardRectCache.get(card) || card.getBoundingClientRect();
             const x = e.clientX - rect.left - rect.width / 2;
             const y = e.clientY - rect.top - rect.height / 2;
 
@@ -650,7 +711,7 @@ serviceCards.forEach((card) => {
 
         // Mouse leave: reset everything
         card.addEventListener("mouseleave", () => {
-            cachedRect = null;
+            cardRectCache.delete(card);
             gsap.to(cardBg, {
                 opacity: 0,
                 scale: 1,
@@ -669,8 +730,8 @@ serviceCards.forEach((card) => {
                 overwrite: "auto"
             });
         });
-    }
-});
+    });
+}
 
 
 /* ===========================================

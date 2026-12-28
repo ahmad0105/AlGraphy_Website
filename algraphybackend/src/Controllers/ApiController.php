@@ -755,8 +755,9 @@ class ApiController extends BaseController
                         $params[] = $cloudUrl;
                         @unlink($localPath);
                     } else {
+                        $savedPath = $this->convertLocalImageToWebp($localPath);
                         $updates[] = "`Main_Image` = ?";
-                        $params[] = 'uploads/projects/' . $name;
+                        $params[] = 'uploads/projects/' . basename($savedPath);
                     }
                 } else {
                     $this->errorResponse("Failed to save project image.", 500);
@@ -1502,8 +1503,9 @@ class ApiController extends BaseController
                             ->execute([$projectId, $cloudUrl]);
                         @unlink($localPath);
                     } else {
+                        $savedPath = $this->convertLocalImageToWebp($localPath);
                         $pdo->prepare("INSERT INTO project_gallery (project_id, Image_URL) VALUES (?, ?)")
-                            ->execute([$projectId, 'uploads/projects/gallery/' . $name]);
+                            ->execute([$projectId, 'uploads/projects/gallery/' . basename($savedPath)]);
                     }
                 }
             }

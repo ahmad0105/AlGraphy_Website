@@ -407,7 +407,7 @@ function formatHeroTitle($text): string
     </div>
 
     <!-- ========== 3. MENU OVERLAY: Full-screen navigation ========== -->
-    <div class="menu-overlay" id="main-menu-overlay" aria-hidden="true">
+    <div class="menu-overlay" id="main-menu-overlay" aria-hidden="true" inert>
         <div class="menu-links">
             <a href="#home">Home</a>
             <a href="#services">Services</a>
@@ -493,6 +493,7 @@ function formatHeroTitle($text): string
         </div>
     </header>
 
+    <main id="main-content">
     <!-- ========== 6. SERVICES SECTION (FULLY DYNAMIC) ========== -->
     <section id="services" class="services-section">
         <div class="container">
@@ -621,6 +622,8 @@ function formatHeroTitle($text): string
         </div>
     </section>
 
+
+    </main>
 
     <!-- ========== 8. FOOTER SECTION ========== -->
     <footer id="contact" class="footer-section">

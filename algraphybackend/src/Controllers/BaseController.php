@@ -51,7 +51,9 @@ abstract class BaseController
                 ];
                 $uploadOptions['eager_async'] = true;
             } elseif (!$isGif) {
-                // Incoming lossless-quality compression for photos (never upscales, caps huge images at 1600px)
+                // Convert every newly uploaded photo to WebP automatically on upload
+                // (never upscales, caps huge images at 1600px, lossless-like quality)
+                $uploadOptions['format'] = 'webp';
                 $uploadOptions['transformation'] = [
                     [
                         'width' => 1600,
@@ -95,6 +97,57 @@ abstract class BaseController
             return $url;
         }
         return $parts[0] . '/upload/' . $transforms . '/' . $afterUpload;
+    }
+
+    /**
+     * Converts a local JPG/PNG image to WebP using GD (used only as a local fallback
+     * when Cloudinary is unavailable). Returns the new WebP path on success, or the
+     * original path unchanged if GD/WebP support is unavailable.
+     */
+    protected function convertLocalImageToWebp(string $sourcePath, int $quality = 82): string
+    {
+        if (!function_exists('imagewebp') || !is_file($sourcePath)) {
+            return $sourcePath;
+        }
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = (string)$finfo->file($sourcePath);
+        if ($mime === 'image/webp' || $mime === 'image/gif') {
+            return $sourcePath;
+        }
+
+        $image = match ($mime) {
+            'image/jpeg' => function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($sourcePath) : false,
+            'image/png'  => function_exists('imagecreatefrompng') ? @imagecreatefrompng($sourcePath) : false,
+            default      => false,
+        };
+
+        if (!$image) {
+            return $sourcePath;
+        }
+
+        if ($mime === 'image/png') {
+            if (function_exists('imagepalettetotruecolor')) {
+                @imagepalettetotruecolor($image);
+            }
+            imagealphablending($image, true);
+            imagesavealpha($image, true);
+        }
+
+        $webpPath = preg_replace('/\.[^.\/]+$/', '.webp', $sourcePath);
+        if (!$webpPath || $webpPath === $sourcePath) {
+            $webpPath = $sourcePath . '.webp';
+        }
+
+        $saved = @imagewebp($image, $webpPath, $quality);
+        imagedestroy($image);
+
+        if ($saved && is_file($webpPath) && filesize($webpPath) > 0) {
+            @unlink($sourcePath);
+            return $webpPath;
+        }
+
+        return $sourcePath;
     }
 
     /**

@@ -14,6 +14,16 @@
     }
   },
   "routes": [
+    {
+      "src": "^/(.*)",
+      "headers": {
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
+      },
+      "continue": true
+    },
     { "src": "^/dashboard$", "status": 308, "headers": { "Location": "/studio-panel/" } },
     { "src": "^/dashboard/(.*)$", "status": 308, "headers": { "Location": "/studio-panel/$1" } },
     { "src": "^/profile$", "status": 308, "headers": { "Location": "/studio-panel/profile" } },
@@ -21,8 +31,8 @@
     { "src": "^/auth$", "dest": "/auth.html" },
     { "src": "^/$", "dest": "/api/main" },
     { "src": "^/index\\.php$", "dest": "/api/main" },
-    { "src": "^/(Assets|css|js)/(.*)$", "headers": { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" }, "continue": true },
-    { "src": "^/studio-panel/(css|js)/(.*)$", "headers": { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" }, "continue": true },
+    { "src": "^/(Assets|css|js)/(.*)$", "headers": { "Cache-Control": "public, max-age=604800, stale-while-revalidate=2592000" }, "continue": true },
+    { "src": "^/studio-panel/(css|js)/(.*)$", "headers": { "Cache-Control": "public, max-age=604800, stale-while-revalidate=2592000" }, "continue": true },
     { "handle": "filesystem" },
     { "src": "^/studio-panel/?$", "dest": "/studio-panel/index.html" },
     { "src": "^/studio-panel/([^./]+)/?$", "dest": "/studio-panel/$1.html" }

@@ -351,7 +351,7 @@ foreach ($projects as $p) {
         'ID' => $p['ID'] ?? null,
         'Project_name' => $p['Project_name'] ?? '',
         'Description' => $p['Description'] ?? '',
-        'Main_Image' => optimizeCloudinaryUrl(fixUrl($p['Main_Image'] ?: 'Assets/image/Aura.png'), 'f_auto,q_auto,w_800'),
+        'Main_Image' => optimizeCloudinaryUrl(fixUrl($p['Main_Image'] ?: 'Assets/image/Aura.webp'), 'f_auto,q_auto,w_800'),
         'Key_Features' => $p['Key_Features'] ?? '[]',
         'Service_Category' => $p['Service_Category'] ?? '',
         'Start_Date' => $p['Start_Date'] ?? '',
@@ -592,7 +592,7 @@ function formatHeroTitle($text): string
                 } else {
                     $sideClass = 'magnetic-project-left';
                 }
-                $projImg = optimizeCloudinaryUrl(fixUrl($proj['Main_Image'] ?: 'Assets/image/Aura.png'), 'f_auto,q_auto,w_800');
+                $projImg = optimizeCloudinaryUrl(fixUrl($proj['Main_Image'] ?: 'Assets/image/Aura.webp'), 'f_auto,q_auto,w_800');
                 $projName = (string)($proj['Project_name'] ?? '');
                 ?>
                 <div class="project-item">

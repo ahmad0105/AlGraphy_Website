@@ -11,7 +11,7 @@ const escapeProjectHtml = (value) => {
     return base.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
 
-const sanitizeProjectUrl = (url, fallback = '../Assets/image/Aura.png') => {
+const sanitizeProjectUrl = (url, fallback = '../Assets/image/Aura.webp') => {
     const str = url == null ? '' : String(url).trim();
     if (!str || /^(?:javascript|vbscript|data):/i.test(str)) return fallback;
     return str;
@@ -76,8 +76,8 @@ function renderProjectsAdmin(projects, container) {
         card.className = 'proj-admin-card';
 
         const imgPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
-            ? Utils.resolveAssetUrl(proj.Main_Image, '../Assets/image/Aura.png')
-            : (proj.Main_Image || '../Assets/image/Aura.png');
+            ? Utils.resolveAssetUrl(proj.Main_Image, '../Assets/image/Aura.webp')
+            : (proj.Main_Image || '../Assets/image/Aura.webp');
 
         const budgetStr = proj.Budget ? `$${parseFloat(proj.Budget).toLocaleString()}` : '-';
         const safeImg = escapeProjectHtml(sanitizeProjectUrl(imgPath));

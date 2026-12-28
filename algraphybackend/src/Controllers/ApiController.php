@@ -642,7 +642,7 @@ class ApiController extends BaseController
         $features_arr = array_filter(array_map('trim', explode(',', $features_raw)));
         $features = json_encode(array_values($features_arr));
 
-        $mainImage = 'Assets/image/Aura.png'; // Default
+        $mainImage = 'Assets/image/Aura.webp'; // Default
         
         // Handle Image Upload during addition
         if ($this->hasUploadedFile('project_image')) {

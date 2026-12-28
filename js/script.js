@@ -1051,7 +1051,7 @@ const escapeHtml = (val) => {
         .replace(/'/g, '&#39;');
 };
 
-const safeMediaUrl = (url, fallback = 'Assets/image/Aura.png') => {
+const safeMediaUrl = (url, fallback = 'Assets/image/Aura.webp') => {
     const trimmed = String(url ?? '').trim();
     if (!trimmed) return fallback;
     if (/^(https?:\/\/|\/|Assets\/|uploads\/)/i.test(trimmed)) {

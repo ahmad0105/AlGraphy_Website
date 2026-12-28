@@ -73,7 +73,7 @@ class PremiumCursor {
         document.addEventListener("mouseleave", () => {
             this.isHidden = true;
             this.cursor.style.opacity = '0';
-            this.cursor.classList.remove('clicking');
+            this.cursor.classList.remove('clicking', 'on-red');
         });
 
         window.addEventListener("blur", () => {
@@ -91,16 +91,33 @@ class PremiumCursor {
         const interactiveSelector = 'a, button, .nav-item, [onclick], [role="button"], input[type="submit"], input[type="button"], .clickable, .service-card, .project-item, .magnetic-wrap';
         const inputSelector = 'input:not([type="submit"]):not([type="button"]):not([type="reset"]), select, textarea';
 
+        const updateRedContrast = (el) => {
+            if (!el || el === document.documentElement) {
+                this.cursor.classList.remove('on-red');
+                return;
+            }
+            this.cursor.classList.toggle('on-red', this.isOverRedSurface(el));
+        };
+
         document.addEventListener("mouseover", (e) => {
             const inputEl = e.target.closest(inputSelector);
             if (inputEl) {
                 this.cursor.classList.add('cursor-hidden-input');
-                this.cursor.classList.remove('active');
+                this.cursor.classList.remove('active', 'on-red');
                 return;
             }
             const interactiveEl = e.target.closest(interactiveSelector);
             if (interactiveEl) {
                 this.cursor.classList.add('active');
+            }
+            updateRedContrast(e.target);
+            // Re-check once after hover CSS styles/transitions kick in
+            if (interactiveEl) {
+                setTimeout(() => {
+                    if (interactiveEl.matches(':hover')) {
+                        updateRedContrast(interactiveEl);
+                    }
+                }, 120);
             }
         });
 
@@ -115,6 +132,11 @@ class PremiumCursor {
             if (interactiveEl && !nextInteractive) {
                 this.cursor.classList.remove('active');
             }
+            if (e.relatedTarget) {
+                updateRedContrast(e.relatedTarget);
+            } else {
+                this.cursor.classList.remove('on-red');
+            }
         });
 
         // Pure CSS class click feedback (never overwrites CSS scale: 2.9 on .active)
@@ -124,6 +146,36 @@ class PremiumCursor {
         document.addEventListener("mouseup", () => {
             this.cursor.classList.remove('clicking');
         });
+    }
+
+    /**
+     * Checks the closest non-transparent background color behind an element.
+     * Returns true for red-dominant surfaces (e.g. #dc2726, #b31e1e, hover-red buttons),
+     * while returning false on dark cut-outs/surfaces inside red containers.
+     */
+    isOverRedSurface(startEl) {
+        let el = startEl;
+        while (el && el.nodeType === 1 && el !== document.documentElement) {
+            if (el === this.cursor) {
+                el = el.parentElement;
+                continue;
+            }
+            const bg = window.getComputedStyle(el).backgroundColor;
+            if (bg && bg !== 'transparent') {
+                const match = bg.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s\/]+([\d.]+))?\s*\)/i);
+                if (match) {
+                    const r = parseFloat(match[1]);
+                    const g = parseFloat(match[2]);
+                    const b = parseFloat(match[3]);
+                    const a = match[4] !== undefined ? parseFloat(match[4]) : 1;
+                    if (a >= 0.45) {
+                        return r >= 135 && r > g * 1.6 && r > b * 1.6;
+                    }
+                }
+            }
+            el = el.parentElement;
+        }
+        return false;
     }
 
     startRenderLoop() {

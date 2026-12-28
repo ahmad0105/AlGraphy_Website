@@ -39,6 +39,19 @@
     box-shadow: 0 0 20px rgba(220, 39, 38, 0.6);
 }
 
+/* Invert custom cursor to white when over red surfaces */
+.custom-cursor.on-red {
+    background-color: #ffffff;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+}
+
+.custom-cursor.active.on-red,
+.custom-cursor.hovered.on-red {
+    background-color: rgba(255, 255, 255, 0.18);
+    border: 0.6px solid #ffffff;
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.65);
+}
+
 .custom-cursor.clicking {
     scale: 0.72;
 }

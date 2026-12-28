@@ -1,9 +1,117 @@
 /**
- * AlGraphy Studio — Dynamic Sidebar Loader
- * 
- * This script fetches the centralized sidebar component and injects it into the page.
- * It also automatically handles the 'active' state based on the current URL.
+ * AlGraphy Studio — Instant Unified Sidebar Loader
+ *
+ * Renders the sidebar synchronously from a single source of truth (zero fetch latency,
+ * zero layout flash) and keeps role visibility synced with the server-verified session.
  */
+
+const SIDEBAR_ROLE_HINT_KEY = 'algraphy_is_employee';
+
+const SIDEBAR_TEMPLATE = `
+<!-- Mobile Topbar (visible <= 900px) -->
+<header class="mobile-panel-header">
+    <button type="button" class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Open navigation menu"
+        aria-expanded="false" aria-controls="panelSidebar">
+        <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    </button>
+    <a href="../" class="mobile-brand-link">
+        <img class="mobile-brand-logo" src="../Assets/image/Logo_algraphy-White.png" alt="AlGraphy" width="32"
+            height="32" />
+        <span>AlGraphy Studio</span>
+    </a>
+</header>
+
+<!-- Mobile Drawer Backdrop -->
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<!-- Side Navigation (Dynamic Component) -->
+<nav class="main-menu" id="panelSidebar" aria-label="Studio navigation">
+    <div class="sidebar-brand-row">
+        <a href="../" class="logo-link">
+            <img class="logo" src="../Assets/image/Logo_algraphy-White.png" alt="AlGraphy" width="44" height="44" />
+            <span class="brand-name">AlGraphy</span>
+        </a>
+        <button type="button" class="mobile-menu-close" id="mobileMenuClose" aria-label="Close navigation menu">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <ul class="nav-list">
+        <li class="nav-item" data-page="index">
+            <b></b><b></b>
+            <a href="./">
+                <i class="fa fa-home nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Dashboard</span>
+            </a>
+        </li>
+        <li class="nav-item" data-page="profile">
+            <b></b><b></b>
+            <a href="profile">
+                <i class="fa fa-user nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Profile</span>
+            </a>
+        </li>
+        <li class="nav-item" data-page="hero_manage">
+            <b></b><b></b>
+            <a href="hero_manage">
+                <i class="fa-solid fa-square-caret-up nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Hero section</span>
+            </a>
+        </li>
+        <li class="nav-item" data-page="services_manage">
+            <b></b><b></b>
+            <a href="services_manage">
+                <i class="fa fa-minus-square nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Services section</span>
+            </a>
+        </li>
+        <li class="nav-item" data-page="projects_manage">
+            <b></b><b></b>
+            <a href="projects_manage">
+                <i class="fa fa-list nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Projects</span>
+            </a>
+        </li>
+        <li class="nav-item" data-page="inquiry_manage">
+            <b></b><b></b>
+            <a href="inquiry_manage">
+                <i class="fa fa-envelope-open-text nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Inquiry</span>
+            </a>
+        </li>
+        <li class="nav-item" data-page="clients_manage">
+            <b></b><b></b>
+            <a href="clients_manage">
+                <i class="fa fa-building nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Client</span>
+            </a>
+        </li>
+        <li class="nav-item" data-page="employees_manage">
+            <b></b><b></b>
+            <a href="employees_manage">
+                <i class="fa fa-users nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Employees</span>
+            </a>
+        </li>
+        <li class="nav-item" data-page="stats_manage">
+            <b></b><b></b>
+            <a href="stats_manage">
+                <i class="fa fa-chart-line nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Stats</span>
+            </a>
+        </li>
+    </ul>
+
+    <ul class="logout-list">
+        <li class="nav-item sidebar-logout">
+            <b></b><b></b>
+            <button type="button" id="logoutBtn" class="nav-btn-link">
+                <i class="fa fa-sign-out-alt nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Log out</span>
+            </button>
+        </li>
+    </ul>
+</nav>`;
 
 document.addEventListener("DOMContentLoaded", () => {
     const placeholder = document.getElementById('sidebar-placeholder');
@@ -22,9 +130,26 @@ document.addEventListener("DOMContentLoaded", () => {
         return Boolean(user && typeof user.role === 'string' && user.role.trim().length > 0);
     }
 
+    function readRoleHint() {
+        try {
+            return sessionStorage.getItem(SIDEBAR_ROLE_HINT_KEY) === '1';
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function writeRoleHint(isEmployee) {
+        try {
+            sessionStorage.setItem(SIDEBAR_ROLE_HINT_KEY, isEmployee ? '1' : '0');
+        } catch (err) {
+            // Ignore storage access errors
+        }
+    }
+
     function clearLoginFlag() {
         try {
             localStorage.removeItem('algraphy_logged_in');
+            sessionStorage.removeItem(SIDEBAR_ROLE_HINT_KEY);
         } catch (err) {
             // Ignore storage access errors (e.g. private browsing)
         }
@@ -76,6 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
             window.algraphyCurrentUser = data.user;
             window.algraphyIsEmployee = isEmployee;
             authState = { resolved: true, isEmployee };
+            writeRoleHint(isEmployee);
 
             // Clients (no user.role) may only access profile
             if (!isEmployee && currentPage !== 'profile') {
@@ -91,30 +217,18 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Enforce auth & role on every /studio-panel/* page
+    // 1. Inject sidebar synchronously (0ms, zero fetch RTT, zero flash)
+    if (placeholder) {
+        placeholder.innerHTML = SIDEBAR_TEMPLATE;
+        // Avoid flicker between panel navigations using session role hint; server guard always confirms
+        applyRoleUI(readRoleHint());
+        highlightActivePage();
+        bindLogoutEvent();
+        bindMobileDrawer();
+    }
+
+    // 2. Enforce authoritative server-side auth & role on every /studio-panel/* page
     window.algraphyAuthReady = enforceAuthAndRole().then(() => Boolean(authState.resolved && authState.isEmployee));
-
-    if (!placeholder) return;
-
-    // 1. Fetch the sidebar component (Relative path)
-    fetch('components/sidebar.html')
-        .then(response => response.text())
-        .then(html => {
-            placeholder.innerHTML = html;
-
-            // Default-hide admin links until employee role is verified
-            applyRoleUI(authState.resolved && authState.isEmployee);
-
-            // 2. Highlight Active Page
-            highlightActivePage();
-
-            // 3. Re-bind Logout Event (since the button was just added to DOM)
-            bindLogoutEvent();
-
-            // 4. Bind Mobile Drawer Toggle & Close Handlers
-            bindMobileDrawer();
-        })
-        .catch(err => console.error("Critical: Sidebar failed to load.", err));
 
     /**
      * Mobile slide-out drawer behavior (<= 900px).

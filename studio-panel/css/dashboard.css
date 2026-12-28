@@ -135,6 +135,9 @@ main {
 
 #sidebar-placeholder {
     height: 100%;
+    min-height: 0;
+    background: var(--primary-dark);
+    border-radius: 20px 0 0 20px;
     position: relative;
     z-index: 50;
 }
@@ -161,16 +164,18 @@ main {
     display: flex;
     flex-direction: column;
     background: var(--primary-dark);
-    padding: 18px 0 16px;
+    padding: clamp(10px, 1.8vh, 18px) 0 clamp(8px, 1.4vh, 16px);
     border-radius: 20px 0 0 20px;
     height: 100%;
+    min-height: 0;
+    overflow: visible;
 }
 
 .sidebar-brand-row {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin: clamp(6px, 1.2vh, 14px) auto clamp(10px, 1.8vh, 22px);
+    margin: clamp(4px, 1vh, 14px) auto clamp(6px, 1.4vh, 22px);
     width: 100%;
 }
 
@@ -238,7 +243,7 @@ main {
 
 .main-menu .logout-list {
     margin-top: auto;
-    padding-top: 12px;
+    padding-top: clamp(4px, 1vh, 12px);
 }
 
 .nav-item {
@@ -256,7 +261,7 @@ main {
     color: rgba(255, 255, 255, 0.78);
     font-size: 0.92rem;
     font-weight: 600;
-    padding: clamp(8px, 1.35vh, 14px) 0;
+    padding: clamp(6px, 1.15vh, 14px) 0;
     margin-left: 10px;
     border-top-left-radius: 25px;
     border-bottom-left-radius: 25px;
@@ -1528,6 +1533,7 @@ select option {
         position: sticky;
         top: 0;
         height: auto;
+        border-radius: 0;
         z-index: 900;
     }
 

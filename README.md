@@ -7,12 +7,12 @@ AlGraphy Studio is a digital design agency platform featuring a cinematic SSR la
 
 ## Architecture Overview
 
-1. **Frontend (Landing Page — `index.php`)**: Server-side rendered PHP with GSAP animations, Lenis smooth scroll, Edge caching (`s-maxage=60, stale-while-revalidate=300`), lazy-loaded media/GIFs, and Safari/iOS-safe ambient video autoplay.
-2. **Admin Suite (`studio-panel/`)**: Role-gated workspace for managing Hero content, Projects, Services, Clients, Employees, Inquiries, Studio Analytics, Profile, and Footer links (with client vs. employee separation).
-3. **Backend (`algraphybackend/`)**: PSR-4 compliant PHP 8.x API engine (`ApiController`, `AuthController`, `ClientAuthController`, `BaseController`) with lazy DB-backed sessions on Vercel, explicit CORS allowlist, input/upload validation, and `bcrypt` password hashing.
+1. **Frontend (Landing Page — `index.php`)**: Server-side rendered PHP with GSAP animations, Lenis smooth scroll, Edge caching (`s-maxage=60, stale-while-revalidate=300`), `<main>` landmark & `inert` menu overlay (**Lighthouse Accessibility 100, SEO 100**), lazy-loaded media/GIFs, `64×64` Cloudinary avatar optimization (`optimizeAvatarUrl()` with transform deduplication), `Aura.webp` fallback media, and battery-aware ambient video autoplay.
+2. **Admin Suite (`studio-panel/`)**: Role-gated workspace for managing Hero content, Projects, Services, Clients, Employees, Inquiries, Studio Analytics, Profile, and Footer links (with client vs. employee separation). Uses a synchronous, zero-flash sidebar loader (`sidebar-loader.js` with `SIDEBAR_TEMPLATE`, `sessionStorage` role hint verified against `/api/client/profile`, preserved hover tooltips on desktop, and responsive slide-out drawer on mobile `≤ 900px`).
+3. **Backend (`algraphybackend/`)**: PSR-4 compliant PHP 8.x API engine (`ApiController`, `AuthController`, `ClientAuthController`, `BaseController`) with lazy DB-backed sessions on Vercel, explicit CORS allowlist, input/upload validation, `bcrypt` password hashing, and automatic WebP conversion on upload.
 4. **Database & Media**:
    - **TiDB Cloud Serverless (`eu-central-1` / Frankfurt)** co-located with **Vercel Functions (`fra1`)**.
-   - **Cloudinary** hybrid upload & automatic compression (`f_auto,q_auto` for images/GIFs; `f_auto,q_auto,vc_auto,w_1280` + async eager optimization for videos).
+   - **Cloudinary** hybrid upload & automatic compression (`format: webp`, `width: 1600`, `quality: auto:good` for raster images; `f_auto,q_auto` delivery; `f_auto,q_auto,vc_auto,w_1280` + async eager optimization for videos), plus a GD-based `convertLocalImageToWebp()` fallback for local uploads.
 
 ## Project Structure
 
@@ -61,16 +61,17 @@ Configure these in `.env` (local) and in **Vercel → Settings → Environment V
 ## Security Notes
 
 - All administrative API routes enforce employee session auth (`401` when unauthenticated), and `/api/employees/data` excludes password hashes.
+- `vercel.json` sets global security headers: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Cross-Origin-Opener-Policy: same-origin-allow-popups`.
 - `CORS` uses an explicit origin allowlist; `session_regenerate_id(true)` runs on login.
 - Public read-only APIs avoid unnecessary sessions (`no-store`, no `Set-Cookie`), and dynamic HTML output is escaped against XSS.
 - Keep `CLOUDINARY_SECRET` and `DB_PASS` strictly in environment variables.
 
-## Performance Highlights
+## Performance & Battery Highlights
 
-- Vercel `fra1` co-located with TiDB Cloud `eu-central-1` (Frankfurt).
-- Eliminated soft-404 catch-all routing (real `404` for missing paths, proper `robots.txt` and `favicon.svg`).
-- Automatic lossless-quality Cloudinary compression on upload + `preload="none"` / `IntersectionObserver` for below-the-fold videos + hover-lazy loading for service GIFs.
-- Long-lived `Cache-Control` headers for `/Assets/*`, `/css/*`, and `/js/*`.
+- **Lighthouse (Desktop):** Accessibility **100**, SEO **100**, `TBT 0 ms`, `CLS 0.004`.
+- **Battery & Resource Efficiency:** `#mainHeroVideo` pauses automatically when scrolled off-screen (`IntersectionObserver`), when the tab is hidden (`visibilitychange`), or while the showreel modal is open; `.footer-bg-video` pauses off-screen or in background tabs; removed unnecessary permanent `will-change` GPU layers on `#dynamic-path` and `.service-card`; consolidated card rect-cache scroll/resize listeners via `WeakMap`.
+- **Media & WebP:** Automatic WebP conversion for all newly uploaded raster images (excluding GIF/SVG) on both Cloudinary and local GD fallback; legacy `Aura.png` migrated to `Aura.webp` with `onerror` fallback on admin cards; header/talent avatars transformed to compact `64×64` / `96×96` thumbnails.
+- **Caching & Routing:** Vercel `fra1` co-located with TiDB Cloud `eu-central-1` (Frankfurt); soft-404 catch-all removed (real `404` for missing paths, proper `robots.txt` and `favicon.svg`); 7-day static asset caching (`public, max-age=604800, stale-while-revalidate=2592000`) with `?v=8` cache-busting on updated `studio-panel` assets.
 
 ---
 © 2026 AlGraphy Studio. All rights reserved.

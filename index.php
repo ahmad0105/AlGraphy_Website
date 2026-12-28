@@ -377,7 +377,8 @@ function formatHeroTitle($text): string
     <title>AlGraphy Studio | Digital Experience</title>
     <meta name="description" content="AlGraphy Studio is a strategic design and digital engineering studio crafting high-impact brand identities, web platforms, and digital experiences.">
     <link rel="canonical" href="https://al-graphy-website-two.vercel.app/">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" href="Assets/image/Logo_algraphy-White.png">
+    <link rel="apple-touch-icon" href="Assets/image/Logo_algraphy-White.png">
     <meta property="og:title" content="AlGraphy Studio | Digital Experience">
     <meta property="og:description" content="Strategic design studio crafting bold brands, web platforms, and digital experiences.">
     <meta property="og:type" content="website">

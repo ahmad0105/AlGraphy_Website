@@ -232,7 +232,9 @@
 
     .search-box,
     .filter-box {
+        flex: 0 0 auto;
         width: 100%;
+        height: 48px;
     }
 
     .search-box input,

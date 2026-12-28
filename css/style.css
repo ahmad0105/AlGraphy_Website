@@ -139,8 +139,7 @@ p {
     stroke-linecap: round;
     /* The shadow of the line */
     filter: drop-shadow(0 0 10px rgba(220, 39, 38, 0.8)) drop-shadow(0 0 20px rgba(220, 39, 38, 0.5));
-    transition: d 0.3s ease-out;
-    /* smoothness in case the page size changes */
+    will-change: stroke-dashoffset;
 }
 
 /* Loader backdrop */
@@ -836,11 +835,12 @@ p {
     margin-top: 30px;
     /* Consistent distance from top */
     margin-bottom: 30px;
-    transition: transform 0.4s ease;
+    transition: transform 0.35s ease, opacity 0.25s ease, height 0.35s ease, margin 0.35s ease;
     display: flex;
     align-items: center;
     justify-content: center;
     height: 60px;
+    overflow: hidden;
     /* Fixed height for icon wrapper */
 }
 
@@ -999,9 +999,12 @@ p {
 
 .service-card:hover .card-icon,
 .service-card:focus-within .card-icon {
-    /* Hide icon visually while keeping it in flow to avoid layout jump */
+    /* Smoothly collapse icon so content slides up cleanly without jumping */
     opacity: 0;
     transform: scale(0.5);
+    height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
 }
 
 .service-card:hover h3,

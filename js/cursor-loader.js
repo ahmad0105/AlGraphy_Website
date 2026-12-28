@@ -5,6 +5,8 @@
 class PremiumCursor {
     constructor() {
         this.hasMoved = false;
+        this.isHidden = false;
+        this.needsRender = false;
         this.init();
     }
 
@@ -32,17 +34,17 @@ class PremiumCursor {
             document.body.appendChild(this.cursor);
         }
 
-        // 4. Setup Movement State
+        // 4. Setup Movement State (responsive 0.28 lerp with deltaRatio)
         this.pos = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
         this.mouse = { x: this.pos.x, y: this.pos.y };
-        this.speed = 0.15;
+        this.speed = 0.28;
 
-        // 5. Register GSAP QuickSetters (High Performance Transforms)
+        // 5. Register GSAP QuickSetters (High Performance GPU Transforms)
         gsap.set(this.cursor, { xPercent: -50, yPercent: -50, opacity: 0 });
         this.xSetter = gsap.quickSetter(this.cursor, "x", "px");
         this.ySetter = gsap.quickSetter(this.cursor, "y", "px");
 
-        // 6. Signal Readiness (CSS will hide default cursor only on fine pointer)
+        // 6. Signal Readiness (CSS hides default cursor only on fine pointer)
         document.body.classList.add('custom-cursor-active');
 
         this.bindEvents();
@@ -53,65 +55,96 @@ class PremiumCursor {
         window.addEventListener("mousemove", (e) => {
             this.mouse.x = e.clientX;
             this.mouse.y = e.clientY;
+            this.needsRender = true;
+
             if (!this.hasMoved) {
                 this.hasMoved = true;
                 this.pos.x = e.clientX;
                 this.pos.y = e.clientY;
-                gsap.set(this.cursor, { opacity: 1 });
-            } else {
+                this.xSetter(this.pos.x);
+                this.ySetter(this.pos.y);
+                this.cursor.style.opacity = '1';
+            } else if (this.isHidden) {
+                this.isHidden = false;
+                this.cursor.style.opacity = '1';
+            }
+        }, { passive: true });
+
+        document.addEventListener("mouseleave", () => {
+            this.isHidden = true;
+            this.cursor.style.opacity = '0';
+            this.cursor.classList.remove('clicking');
+        });
+
+        window.addEventListener("blur", () => {
+            this.cursor.classList.remove('clicking');
+        });
+
+        document.addEventListener("mouseenter", () => {
+            if (this.hasMoved) {
+                this.isHidden = false;
                 this.cursor.style.opacity = '1';
             }
         });
 
-        document.addEventListener("mouseleave", () => {
-            this.cursor.style.opacity = '0';
-        });
-
-        document.addEventListener("mouseenter", () => {
-            if (this.hasMoved) this.cursor.style.opacity = '1';
-        });
-
-        // Hover Effect using Event Delegation
+        // Hover Effect using Event Delegation without internal child-boundary flicker
         const interactiveSelector = 'a, button, .nav-item, [onclick], [role="button"], input[type="submit"], input[type="button"], .clickable, .service-card, .project-item, .magnetic-wrap';
         const inputSelector = 'input:not([type="submit"]):not([type="button"]):not([type="reset"]), select, textarea';
 
         document.addEventListener("mouseover", (e) => {
-            if (e.target.closest(inputSelector)) {
+            const inputEl = e.target.closest(inputSelector);
+            if (inputEl) {
                 this.cursor.classList.add('cursor-hidden-input');
                 this.cursor.classList.remove('active');
                 return;
             }
-            if (e.target.closest(interactiveSelector)) {
+            const interactiveEl = e.target.closest(interactiveSelector);
+            if (interactiveEl) {
                 this.cursor.classList.add('active');
             }
         });
 
         document.addEventListener("mouseout", (e) => {
-            if (e.target.closest(inputSelector)) {
+            const inputEl = e.target.closest(inputSelector);
+            const nextInput = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest(inputSelector) : null;
+            if (inputEl && !nextInput) {
                 this.cursor.classList.remove('cursor-hidden-input');
             }
-            if (e.target.closest(interactiveSelector)) {
+            const interactiveEl = e.target.closest(interactiveSelector);
+            const nextInteractive = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest(interactiveSelector) : null;
+            if (interactiveEl && !nextInteractive) {
                 this.cursor.classList.remove('active');
             }
         });
 
-        // Click Interaction Logic
+        // Pure CSS class click feedback (never overwrites CSS scale: 2.9 on .active)
         document.addEventListener("mousedown", () => {
-            gsap.to(this.cursor, { scale: 0.7, duration: 0.15 });
+            this.cursor.classList.add('clicking');
         });
         document.addEventListener("mouseup", () => {
-            gsap.to(this.cursor, { scale: 1, duration: 0.15 });
+            this.cursor.classList.remove('clicking');
         });
     }
 
     startRenderLoop() {
         gsap.ticker.add(() => {
-            if (!this.hasMoved) return;
-            // Smooth Linear Interpolation
-            const dt = 1.0 - Math.pow(1.0 - this.speed, gsap.ticker.deltaRatio());
+            if (!this.hasMoved || !this.needsRender) return;
 
-            this.pos.x += (this.mouse.x - this.pos.x) * dt;
-            this.pos.y += (this.mouse.y - this.pos.y) * dt;
+            const dx = this.mouse.x - this.pos.x;
+            const dy = this.mouse.y - this.pos.y;
+
+            if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) {
+                this.pos.x = this.mouse.x;
+                this.pos.y = this.mouse.y;
+                this.xSetter(this.pos.x);
+                this.ySetter(this.pos.y);
+                this.needsRender = false;
+                return;
+            }
+
+            const dt = 1.0 - Math.pow(1.0 - this.speed, gsap.ticker.deltaRatio());
+            this.pos.x += dx * dt;
+            this.pos.y += dy * dt;
 
             this.xSetter(this.pos.x);
             this.ySetter(this.pos.y);

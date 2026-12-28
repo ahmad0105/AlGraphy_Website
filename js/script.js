@@ -584,32 +584,18 @@ serviceCards.forEach((card) => {
     const cardBg = card.querySelector(".card-image-bg");
 
     if (cardBg && !prefersReducedMotion) {
-        const bgXTo = gsap.quickTo(cardBg, "x", { duration: 0.5, ease: "power2.out" });
-        const bgYTo = gsap.quickTo(cardBg, "y", { duration: 0.5, ease: "power2.out" });
-        const cardXTo = gsap.quickTo(card, "x", { duration: 0.3, ease: "power2.out" });
-        const cardYTo = gsap.quickTo(card, "y", { duration: 0.3, ease: "power2.out" });
+        let cachedRect = null;
+        const invalidateRect = () => { cachedRect = null; };
+        window.addEventListener("scroll", invalidateRect, { passive: true });
+        window.addEventListener("resize", invalidateRect, { passive: true });
 
-        // Mouse move: parallax background + magnetic card movement
-        card.addEventListener("mousemove", (e) => {
-            const rect = card.getBoundingClientRect();
-            const x = e.clientX - rect.left - rect.width / 2;
-            const y = e.clientY - rect.top - rect.height / 2;
-
-            // Background parallax (opposite direction)
-            bgXTo(-x * 0.1);
-            bgYTo(-y * 0.1);
-
-            // Card magnetic attraction
-            cardXTo(x * 0.2);
-            cardYTo(y * 0.2);
-        });
-
-        // Mouse enter: show background with zoom + subtle card scale
+        // Mouse enter: cache bounding rect and show background with zoom + subtle card scale
         card.addEventListener("mouseenter", () => {
+            cachedRect = card.getBoundingClientRect();
             gsap.to(cardBg, {
                 opacity: 1,
                 scale: 1.1,
-                duration: 0.5,
+                duration: 0.45,
                 ease: "power2.out",
                 overwrite: "auto"
             });
@@ -621,26 +607,46 @@ serviceCards.forEach((card) => {
             });
         });
 
+        // Mouse move: parallax background + magnetic card movement (pure gsap.to avoids GSAP 3.12.2 quickTo resetTo recursion bug)
+        card.addEventListener("mousemove", (e) => {
+            const rect = cachedRect || card.getBoundingClientRect();
+            const x = e.clientX - rect.left - rect.width / 2;
+            const y = e.clientY - rect.top - rect.height / 2;
+
+            gsap.to(cardBg, {
+                x: -x * 0.1,
+                y: -y * 0.1,
+                duration: 0.45,
+                ease: "power2.out",
+                overwrite: "auto"
+            });
+            gsap.to(card, {
+                x: x * 0.18,
+                y: y * 0.18,
+                duration: 0.28,
+                ease: "power2.out",
+                overwrite: "auto"
+            });
+        }, { passive: true });
+
         // Mouse leave: reset everything
         card.addEventListener("mouseleave", () => {
-            // Reset background
+            cachedRect = null;
             gsap.to(cardBg, {
                 opacity: 0,
                 scale: 1,
                 x: 0,
                 y: 0,
-                duration: 0.5,
+                duration: 0.45,
                 ease: "power2.out",
                 overwrite: "auto"
             });
-
-            // Reset card position and scale with elastic bounce
             gsap.to(card, {
                 x: 0,
                 y: 0,
                 scale: 1,
-                duration: 0.8,
-                ease: "elastic.out(1, 0.3)",
+                duration: 0.75,
+                ease: "elastic.out(1, 0.35)",
                 overwrite: "auto"
             });
         });
@@ -836,21 +842,33 @@ const magWrap = document.querySelector(".magnetic-wrap");
 const magBtn = document.querySelector(".magnetic-btn");
 
 if (magWrap && magBtn && !prefersReducedMotion) {
-    const magXTo = gsap.quickTo(magBtn, "x", { duration: 0.3, ease: "power2.out" });
-    const magYTo = gsap.quickTo(magBtn, "y", { duration: 0.3, ease: "power2.out" });
+    let magRect = null;
+    const invalidateMagRect = () => { magRect = null; };
+    window.addEventListener("scroll", invalidateMagRect, { passive: true });
+    window.addEventListener("resize", invalidateMagRect, { passive: true });
 
-    // Mouse move: button follows cursor
+    magWrap.addEventListener("mouseenter", () => {
+        magRect = magWrap.getBoundingClientRect();
+    });
+
+    // Mouse move: button follows cursor (pure gsap.to avoids GSAP 3.12.2 quickTo resetTo recursion bug)
     magWrap.addEventListener("mousemove", (e) => {
-        const rect = magWrap.getBoundingClientRect();
+        const rect = magRect || magWrap.getBoundingClientRect();
         const x = e.clientX - rect.left - rect.width / 2;
         const y = e.clientY - rect.top - rect.height / 2;
-        magXTo(x * 0.4);
-        magYTo(y * 0.4);
-    });
+        gsap.to(magBtn, {
+            x: x * 0.4,
+            y: y * 0.4,
+            duration: 0.28,
+            ease: "power2.out",
+            overwrite: "auto"
+        });
+    }, { passive: true });
 
     // Mouse leave: snap back to center with bounce
     magWrap.addEventListener("mouseleave", () => {
-        gsap.to(magBtn, { x: 0, y: 0, duration: 0.8, ease: "elastic.out(1, 0.3)", overwrite: "auto" });
+        magRect = null;
+        gsap.to(magBtn, { x: 0, y: 0, duration: 0.75, ease: "elastic.out(1, 0.35)", overwrite: "auto" });
     });
 }
 
@@ -1286,35 +1304,36 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
 let globalPathLength = 0;
 let lineStartY = 0;
 let lineEndY = 0;
+let lastDashOffset = -1;
+let lastSvgHeight = 0;
 
 function drawConnectionLine() {
     const svg = document.getElementById('global-line-svg');
     const path = document.getElementById('dynamic-path');
 
-    // 1. the start and end elements
     const startElem = document.querySelector('.hero-section');
     const projects = document.querySelectorAll('.portfolio-section');
     const endElem = projects[projects.length - 1];
 
     if (startElem && endElem && svg && path) {
-        // update the svg height to match the actual page height
-        svg.style.height = document.body.scrollHeight + 'px';
+        const newHeight = document.body.scrollHeight;
+        if (Math.abs(newHeight - lastSvgHeight) > 2) {
+            svg.style.height = newHeight + 'px';
+            lastSvgHeight = newHeight;
+        }
 
         const startRect = startElem.getBoundingClientRect();
         const endRect = endElem.getBoundingClientRect();
         const scrollTop = window.scrollY || document.documentElement.scrollTop;
 
-        // the start and end positions
         const x1 = startRect.left + (startRect.width / 2);
         const y1 = startRect.bottom + scrollTop;
         const x2 = endRect.left + (endRect.width / 2);
         const y2 = endRect.bottom + scrollTop;
 
-        // save the y positions to use them in the scroll calculation
         lineStartY = y1;
         lineEndY = y2;
 
-        // calculate the curve path
         const curveOffset = Math.abs(y2 - y1) / 2;
         const d = `M ${x1} ${y1} 
                    C ${x1} ${y1 + curveOffset}, 
@@ -1323,39 +1342,34 @@ function drawConnectionLine() {
 
         path.setAttribute('d', d);
 
-        // 1. calculate the total length of the line
         globalPathLength = path.getTotalLength();
-
-        // 2. set the line to be hidden and shown
         path.style.strokeDasharray = globalPathLength;
-        path.style.strokeDashoffset = globalPathLength; // hide the line completely at the beginning
+        lastDashOffset = -1;
 
-        // update the line draw based on the current scroll position
-        updateLineDraw();
+        updateLineDraw(scrollTop);
     }
 }
 
-// the function responsible for drawing the line with the scroll
-function updateLineDraw() {
+function updateLineDraw(scrollEvent) {
     const path = document.getElementById('dynamic-path');
     if (!path || globalPathLength === 0) return;
 
-    // scroll position
-    const scrollY = window.scrollY;
+    const scrollY = (scrollEvent && typeof scrollEvent.scroll === 'number')
+        ? scrollEvent.scroll
+        : (typeof scrollEvent === 'number' ? scrollEvent : window.scrollY);
     const windowHeight = window.innerHeight;
 
-    // when the line start to draw
     const drawStart = lineStartY - (windowHeight / 2.5);
-
-    // when the line end to draw
     const drawEnd = lineEndY - (windowHeight / 2.5);
 
-    // calculate the progress of the line
     let progress = (scrollY - drawStart) / (drawEnd - drawStart);
-    progress = Math.max(0, Math.min(1, progress)); // prevent the progress from exceeding 0 or 1
+    progress = Math.max(0, Math.min(1, progress));
 
-    // apply the progress to the line
-    path.style.strokeDashoffset = globalPathLength - (globalPathLength * progress);
+    const nextOffset = globalPathLength - (globalPathLength * progress);
+    if (Math.abs(nextOffset - lastDashOffset) >= 0.5) {
+        lastDashOffset = nextOffset;
+        path.style.strokeDashoffset = nextOffset;
+    }
 }
 
 // 1. draw the line when the page loads

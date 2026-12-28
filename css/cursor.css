@@ -13,7 +13,7 @@
     pointer-events: none;
     z-index: 999999; /* Max Priority */
     opacity: 0; /* Hidden until JS initializes */
-    transition: opacity 0.3s ease, background-color 0.3s ease, scale 0.3s ease, box-shadow 0.3s ease;
+    transition: opacity 0.2s ease, background-color 0.2s ease, scale 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     box-shadow: 0 0 10px rgba(220, 39, 38, 0.4);
     /* GSAP will handle the transform */
     will-change: transform;
@@ -30,13 +30,22 @@
     }
 }
 
-/* Hover State - Elegant Expansion via GPU-friendly scale */
+/* Hover & Click States - Elegant Expansion via GPU-friendly scale */
 .custom-cursor.active,
 .custom-cursor.hovered {
     scale: 2.9;
     background-color: rgba(220, 39, 38, 0.15);
     border: 0.6px solid #dc2726;
     box-shadow: 0 0 20px rgba(220, 39, 38, 0.6);
+}
+
+.custom-cursor.clicking {
+    scale: 0.72;
+}
+
+.custom-cursor.active.clicking,
+.custom-cursor.hovered.clicking {
+    scale: 2.25;
 }
 
 /* Hide custom cursor over text inputs and restore native text/pointer cursors */

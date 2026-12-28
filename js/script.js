@@ -528,19 +528,36 @@ const servicesSection = document.querySelector(".services-section");
 const tabBtns = document.querySelectorAll(".tab-btn");
 const serviceGrids = document.querySelectorAll(".services-grid");
 
-// Trigger fire-once entrance animation when scrolling to the services section
+// Trigger clear entrance & reverse exit animation for service cards inside .container
 if (servicesSection && !prefersReducedMotion) {
-    observeElement(servicesSection,
+    observeElementToggle(servicesSection,
         () => {
             const activeGrid = document.querySelector(".services-grid:not(.hidden)");
             if (activeGrid) {
-                gsap.fromTo(activeGrid.querySelectorAll(".service-card"),
-                    { y: 50, opacity: 0 },
-                    { y: 0, opacity: 1, duration: 0.8, stagger: 0.15, ease: "power3.out", overwrite: "auto" }
+                const cards = activeGrid.querySelectorAll(".service-card");
+                gsap.killTweensOf(cards);
+                gsap.fromTo(cards,
+                    { y: 65, opacity: 0 },
+                    { y: 0, opacity: 1, duration: 1.05, stagger: 0.18, ease: "power3.out", overwrite: "auto" }
                 );
             }
         },
-        { threshold: 0.15 } // Lowered threshold because on mobile the section height is huge
+        () => {
+            const activeGrid = document.querySelector(".services-grid:not(.hidden)");
+            if (activeGrid) {
+                const cards = activeGrid.querySelectorAll(".service-card");
+                gsap.killTweensOf(cards);
+                gsap.to(cards, {
+                    y: 65,
+                    opacity: 0,
+                    duration: 0.7,
+                    stagger: 0.08,
+                    ease: "power2.in",
+                    overwrite: "auto"
+                });
+            }
+        },
+        { threshold: 0.12 } // Lowered threshold because on mobile the section height is huge
     );
 }
 
@@ -724,52 +741,86 @@ cinematicPortfolioItems.forEach((item, index) => {
     const descSpans = splitTextToSpans(desc);
 
     // Alternating direction: Even (0, 2) -> from Left, Odd (1, 3) -> from Right
-    const xStart = index % 2 === 0 ? -80 : 80;
+    const xStart = index % 2 === 0 ? -100 : 100;
 
     // Set initial hidden state
     gsap.set(item, { x: xStart, opacity: 0 });
     if (image) gsap.set(image, { clipPath: "inset(0 0 100% 0)" });
     if (text) gsap.set(text, { opacity: 1 });
 
-    // Fire ONCE with forgiving threshold so cards/titles NEVER get stuck half-hidden or blank
-    observeElement(item, () => {
-        const tl = gsap.timeline();
+    let activeTl = null;
 
-        tl.to(item, {
-            x: 0,
-            opacity: 1,
-            duration: 0.7,
-            ease: "power3.out"
-        });
+    // Clear, slower entrance AND matching reverse exit on scroll out
+    observeElementToggle(item,
+        () => {
+            if (activeTl) activeTl.kill();
+            activeTl = gsap.timeline();
 
-        if (image) {
-            tl.to(image, {
-                clipPath: "inset(0 0 0% 0)",
-                duration: 0.65,
-                ease: "power2.out"
-            }, "-=0.45");
-        }
-
-        if (titleSpans.length > 0) {
-            tl.to(titleSpans, {
+            activeTl.to(item, {
+                x: 0,
                 opacity: 1,
-                duration: 0.04,
-                stagger: 0.012,
-                ease: "none",
+                duration: 1.1,
+                ease: "power3.out",
                 overwrite: "auto"
-            }, "-=0.5");
-        }
+            });
 
-        if (descSpans.length > 0) {
-            tl.to(descSpans, {
-                opacity: 1,
-                duration: 0.04,
-                stagger: 0.008,
-                ease: "none",
+            if (image) {
+                activeTl.to(image, {
+                    clipPath: "inset(0 0 0% 0)",
+                    duration: 0.9,
+                    ease: "power2.out",
+                    overwrite: "auto"
+                }, "-=0.75");
+            }
+
+            if (titleSpans.length > 0) {
+                activeTl.to(titleSpans, {
+                    opacity: 1,
+                    duration: 0.05,
+                    stagger: 0.018,
+                    ease: "none",
+                    overwrite: "auto"
+                }, "-=0.7");
+            }
+
+            if (descSpans.length > 0) {
+                activeTl.to(descSpans, {
+                    opacity: 1,
+                    duration: 0.05,
+                    stagger: 0.012,
+                    ease: "none",
+                    overwrite: "auto"
+                }, "-=0.35");
+            }
+        },
+        () => {
+            if (activeTl) activeTl.kill();
+            activeTl = gsap.timeline();
+
+            if (descSpans.length > 0) {
+                activeTl.to(descSpans, { opacity: 0, duration: 0.25, ease: "power1.in", overwrite: "auto" });
+            }
+            if (titleSpans.length > 0) {
+                activeTl.to(titleSpans, { opacity: 0, duration: 0.25, ease: "power1.in", overwrite: "auto" }, "<");
+            }
+            if (image) {
+                activeTl.to(image, {
+                    clipPath: "inset(0 0 100% 0)",
+                    duration: 0.55,
+                    ease: "power2.in",
+                    overwrite: "auto"
+                }, "<");
+            }
+            activeTl.to(item, {
+                x: xStart,
+                opacity: 0,
+                duration: 0.75,
+                ease: "power2.in",
                 overwrite: "auto"
-            }, "-=0.25");
-        }
-    }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+            }, "-=0.4");
+        },
+        { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }
+    );
 });
 
 

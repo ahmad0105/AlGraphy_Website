@@ -105,6 +105,7 @@ class AuthHandler {
         submitBtn.disabled = true;
         submitBtn.value = "CONNECTING...";
 
+        let redirecting = false;
         try {
             const formData = new FormData();
             formData.append('email', email);
@@ -113,8 +114,8 @@ class AuthHandler {
             // ATTEMPT 1: Internal Employee Portal
             let data = await APIService.login(formData);
 
-            // ATTEMPT 2: Fallback to Client Portal if ATTEMPT 1 fails
-            if (data.status !== 'success') {
+            // ATTEMPT 2: Fallback to Client Portal only if ATTEMPT 1 failed cleanly (not a system/network error)
+            if (data.status !== 'success' && !data.isSystemError) {
                 const clientData = await APIService.clientLogin(formData);
                 if (clientData.status === 'success') {
                     data = clientData;
@@ -126,15 +127,21 @@ class AuthHandler {
             this.displayStatus(msgElement, data);
 
             if (data.status === 'success') {
-                // Mark non-sensitive login hint flag so homepage can check session without 401s for guests
-                try { localStorage.setItem('algraphy_logged_in', '1'); } catch (_) {}
+                redirecting = true;
+                // Mark non-sensitive login & role hints for zero-flicker UI (server guard still verifies)
+                try {
+                    localStorage.setItem('algraphy_logged_in', '1');
+                    sessionStorage.setItem('algraphy_is_employee', data.isClient ? '0' : '1');
+                } catch (_) {}
                 // Determine dynamic redirection target (employees -> studio-panel/, clients -> studio-panel/profile)
                 const targetPage = data.isClient ? "studio-panel/profile" : "studio-panel/";
                 setTimeout(() => window.location.href = targetPage, 1000);
             }
         } finally {
-            submitBtn.disabled = false;
-            submitBtn.value = originalBtnText;
+            if (!redirecting) {
+                submitBtn.disabled = false;
+                submitBtn.value = originalBtnText;
+            }
         }
     }
 
@@ -146,7 +153,7 @@ class AuthHandler {
         e.preventDefault();
         const name = document.getElementById("signupName").value.trim();
         const email = document.getElementById("signupEmail").value.trim();
-        const password = document.getElementById("signupPassword").value.trim();
+        const password = document.getElementById("signupPassword").value;
         const msgElement = document.getElementById("signupMsg");
         const submitBtn = this.signupForm.querySelector(".submit-btn");
 
@@ -154,8 +161,8 @@ class AuthHandler {
             this.displayStatus(msgElement, { status: 'error', message: 'Full name and email are required.' });
             return;
         }
-        if (password.length < 6) {
-            this.displayStatus(msgElement, { status: 'error', message: 'Password must be at least 6 characters.' });
+        if (password.length < 8) {
+            this.displayStatus(msgElement, { status: 'error', message: 'Password must be at least 8 characters.' });
             return;
         }
 
@@ -215,7 +222,4 @@ class AuthHandler {
 // Global Application Initialization
 document.addEventListener("DOMContentLoaded", () => {
     new AuthHandler();
-    if (typeof ThemeAnimator === 'function') {
-        new ThemeAnimator();
-    }
 });

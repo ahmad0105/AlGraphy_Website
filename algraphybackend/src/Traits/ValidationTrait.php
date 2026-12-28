@@ -42,7 +42,15 @@ trait ValidationTrait
         $allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
         $maxSizeBytes = $maxMb * 1024 * 1024;
 
-        if ($file['size'] > $maxSizeBytes) {
+        if (isset($file['error']) && $file['error'] !== UPLOAD_ERR_OK) {
+            return "File upload failed (error code {$file['error']}).";
+        }
+
+        if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            return "Invalid uploaded file.";
+        }
+
+        if (($file['size'] ?? 0) > $maxSizeBytes) {
             return "File is too large. Max allowed is {$maxMb}MB.";
         }
 

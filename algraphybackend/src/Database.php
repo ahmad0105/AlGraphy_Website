@@ -84,6 +84,9 @@ class Database
                         break;
                     }
                 }
+                if (!$caFound) {
+                    error_log("Database SSL Warning: No CA bundle found; TLS server certificate verification is disabled. Set DB_SSL_CA to a valid CA file path.");
+                }
                 $options[$sslVerifyConst] = $caFound;
             }
 

@@ -58,9 +58,10 @@ class AuthController extends BaseController
                 session_start();
             }
 
-            // Prevent session fixation
+            // Prevent session fixation and clear any cross-role client session
             session_regenerate_id(true);
-            
+            unset($_SESSION['client_id'], $_SESSION['client_name']);
+
             // Store critical user data in server-side session
             $_SESSION['user_id'] = $user['ID'];
             $_SESSION['user_name'] = $user['Full_name'];
@@ -85,6 +86,9 @@ class AuthController extends BaseController
      */
     public function logout(): void
     {
+        $this->requirePostMethod();
+        $this->verifySameOrigin();
+
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }

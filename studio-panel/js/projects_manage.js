@@ -23,6 +23,8 @@ window.fetchAndRenderProjects = async function () {
     const container = document.getElementById('projects-admin-workspace');
     if (!container) return;
 
+    container.innerHTML = '<div class="panel-loading-state"><i class="fa fa-spinner fa-spin"></i><p>Loading project ecosystem...</p></div>';
+
     try {
         const [projData, clientData] = await Promise.all([
             APIService.fetchProjects(),
@@ -38,11 +40,13 @@ window.fetchAndRenderProjects = async function () {
             allClients = clientData.clients || [];
             populateClientDropdown();
 
-            renderProjectsAdmin(projData.projects, container);
+            renderProjectsAdmin(projData.projects || [], container);
+        } else {
+            container.innerHTML = `<div class="panel-error-state">${escapeProjectHtml(projData.message || 'Failed to load project ecosystem.')}</div>`;
         }
     } catch (error) {
         console.error('Error fetching data:', error);
-        container.innerHTML = '<div style="color:red; padding:40px; text-align:center;">Failed to load project ecosystem.</div>';
+        container.innerHTML = '<div class="panel-error-state">Failed to load project ecosystem.</div>';
     }
 };
 
@@ -63,7 +67,7 @@ function renderProjectsAdmin(projects, container) {
     container.innerHTML = '';
 
     if (projects.length === 0) {
-        container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:50px; color:var(--text-muted);">No deployments found.</div>';
+        container.innerHTML = '<div class="panel-empty-state">No deployments found.</div>';
         return;
     }
 
@@ -71,25 +75,9 @@ function renderProjectsAdmin(projects, container) {
         const card = document.createElement('div');
         card.className = 'proj-admin-card';
 
-        let imgPath = proj.Main_Image || '../Assets/image/Aura.png';
-        const isVercel = window.location.hostname.includes('vercel.app');
-
-        // Clean Cloudinary-friendly logic
-        if (imgPath && typeof imgPath === 'string') {
-            if (imgPath.includes('http')) {
-                // Cloudinary URL - use as is
-            } else if (imgPath.startsWith('Assets') || imgPath.startsWith('algraphybackend')) {
-                imgPath = '../' + imgPath;
-            } else if (imgPath.startsWith('uploads')) {
-                if (isVercel) {
-                    // Fallback for missing local files on Vercel
-                    imgPath = '../Assets/image/Aura.png';
-                } else {
-                    const baseUrl = CONFIG.API.BASE_URL.replace('/algraphybackend/public/api', '');
-                    imgPath = `${baseUrl}/algraphybackend/public/${imgPath}`;
-                }
-            }
-        }
+        const imgPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
+            ? Utils.resolveAssetUrl(proj.Main_Image, '../Assets/image/Aura.png')
+            : (proj.Main_Image || '../Assets/image/Aura.png');
 
         const budgetStr = proj.Budget ? `$${parseFloat(proj.Budget).toLocaleString()}` : '-';
         const safeImg = escapeProjectHtml(sanitizeProjectUrl(imgPath));
@@ -106,14 +94,14 @@ function renderProjectsAdmin(projects, container) {
                 <h3>${escapeProjectHtml(proj.Project_name || 'Untitled Project')}</h3>
                 <p class="proj-desc">${escapeProjectHtml(proj.Description || 'No overview provided.')}</p>
                 
-                <div style="margin-top:10px; font-size:0.85rem; color:var(--text-muted); display:flex; gap:15px;">
+                <div class="proj-meta-row">
                     <span><i class="fa fa-wallet"></i> ${escapeProjectHtml(budgetStr)}</span>
                     <span><i class="fa fa-calendar-alt"></i> ${escapeProjectHtml(proj.Start_Date || 'N/A')}</span>
                 </div>
 
                 <div class="card-actions">
-                    <button class="edit-btn"><i class="fa fa-edit"></i> Edit Architecture</button>
-                    <button class="delete-btn"><i class="fa fa-trash"></i></button>
+                    <button type="button" class="edit-btn"><i class="fa fa-edit"></i> Edit Architecture</button>
+                    <button type="button" class="delete-btn"><i class="fa fa-trash"></i></button>
                 </div>
             </div>
         `;
@@ -125,17 +113,26 @@ function renderProjectsAdmin(projects, container) {
     });
 }
 
+function closeEditProjectModal() {
+    const modal = document.getElementById('editProjectModal');
+    if (modal) modal.style.display = 'none';
+    const anyOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
+        (m) => m.style.display === 'flex' || m.classList.contains('active')
+    );
+    document.body.classList.toggle('modal-open', anyOpen);
+}
+
 function openEditProjectModal(proj = null) {
     const modal = document.getElementById('editProjectModal');
     if (!modal) return;
 
-    const modalTitle = modal.querySelector('h3');
+    const modalTitle = modal.querySelector('h2, h3');
     const form = document.getElementById('editProjectForm');
     form.reset();
 
     if (proj) {
         // Edit Mode
-        modalTitle.innerText = "Edit Project Architecture";
+        if (modalTitle) modalTitle.innerText = "Edit Project Architecture";
         document.getElementById('editProjId').value = proj.ID;
         document.getElementById('editProjTitleInput').value = proj.Project_name || '';
         document.getElementById('editProjTagsInput').value = proj.Service_Category || '';
@@ -157,7 +154,7 @@ function openEditProjectModal(proj = null) {
         }
     } else {
         // Add Mode
-        modalTitle.innerText = "Initiate New Project";
+        if (modalTitle) modalTitle.innerText = "Initiate New Project";
         document.getElementById('editProjId').value = '';
     }
 
@@ -166,6 +163,7 @@ function openEditProjectModal(proj = null) {
     if (statusDiv) statusDiv.innerText = '';
 
     modal.style.display = 'flex';
+    document.body.classList.add('modal-open');
 }
 
 /**
@@ -218,16 +216,19 @@ document.getElementById('editProjectForm')?.addEventListener('submit', async (e)
             statusDiv.style.color = '#00ff00';
             statusDiv.innerText = projId ? 'Project synchronized!' : 'New project registered!';
             setTimeout(() => {
-                document.getElementById('editProjectModal').style.display = 'none';
+                closeEditProjectModal();
+                submitBtn.innerText = 'SAVE PROJECT ARCHITECTURE';
+                submitBtn.disabled = false;
                 window.fetchAndRenderProjects();
             }, 1000);
         } else {
             statusDiv.style.color = 'red';
             statusDiv.innerText = 'Error: ' + res.message;
+            submitBtn.innerText = 'SAVE PROJECT ARCHITECTURE';
+            submitBtn.disabled = false;
         }
     } catch (err) {
         console.error('Operation failed:', err);
-    } finally {
         submitBtn.innerText = 'SAVE PROJECT ARCHITECTURE';
         submitBtn.disabled = false;
     }
@@ -249,7 +250,7 @@ document.getElementById('projectHeaderForm')?.addEventListener('submit', async (
     } catch (err) {
         console.error('Header update failed:', err);
     } finally {
-        submitBtn.innerText = 'Sync Headers';
+        submitBtn.innerHTML = '<i class="fa fa-sync-alt"></i> SYNC';
         submitBtn.disabled = false;
     }
 });
@@ -257,11 +258,22 @@ document.getElementById('projectHeaderForm')?.addEventListener('submit', async (
 /**
  * UI Controls
  */
+const editProjectModalEl = document.getElementById('editProjectModal');
 document.getElementById('closeProjModal')?.addEventListener('click', () => {
-    document.getElementById('editProjectModal').style.display = 'none';
+    closeEditProjectModal();
+});
+window.addEventListener('click', (e) => {
+    if (e.target === editProjectModalEl) closeEditProjectModal();
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && editProjectModalEl && editProjectModalEl.style.display === 'flex') {
+        closeEditProjectModal();
+    }
 });
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    const isAuthorized = window.algraphyAuthReady ? await window.algraphyAuthReady : Boolean(window.algraphyIsEmployee);
+    if (!isAuthorized) return;
     window.fetchAndRenderProjects();
     console.log("Projects Management Module: Active");
 });

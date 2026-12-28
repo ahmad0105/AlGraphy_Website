@@ -29,9 +29,9 @@
     <link rel="stylesheet" href="../css/libs/fontawesome/css/all.min.css">
 
     <!-- 2. External Stylesheets -->
-    <link rel="stylesheet" href="css/dashboard.css?v=4">
-    <link rel="stylesheet" href="css/hero_manage.css?v=4">
-    <link rel="stylesheet" href="../css/cursor.css?v=4">
+    <link rel="stylesheet" href="css/dashboard.css?v=6">
+    <link rel="stylesheet" href="css/hero_manage.css?v=6">
+    <link rel="stylesheet" href="../css/cursor.css?v=6">
 </head>
 
 
@@ -61,13 +61,11 @@
                                 <h3>Atmospheric Background</h3>
                             </div>
                             <div class="video-preview-box">
-                                <video id="heroBgPreview" autoplay loop muted playsinline>
-                                    <source src="../Assets/video/heroVideo.mp4" type="video/mp4">
-                                </video>
-                                <div class="upload-overlay" onclick="document.getElementById('bgVideoInput').click()">
-                                    <i class="fa fa-cloud-upload-alt" style="font-size: 2rem; color: #fff;"></i>
+                                <video id="heroBgPreview" autoplay loop muted playsinline preload="metadata"></video>
+                                <label for="bgVideoInput" class="upload-overlay" tabindex="0" aria-label="Upload background video">
+                                    <i class="fa fa-cloud-upload-alt" style="font-size: 2rem; color: #fff;" aria-hidden="true"></i>
                                     <input type="file" id="bgVideoInput" accept="video/*" style="display:none;">
-                                </div>
+                                </label>
                             </div>
                             <p class="hint">Focus: Cinematic loop video (MP4/WebM).</p>
                         </div>
@@ -79,13 +77,11 @@
                                 <h3>Project Showreel</h3>
                             </div>
                             <div class="video-preview-box">
-                                <video id="showreelPreview" autoplay loop muted playsinline>
-                                    <source src="../Assets/video/heroVideo.mp4" type="video/mp4">
-                                </video>
-                                <div class="upload-overlay" onclick="document.getElementById('showreelInput').click()">
-                                    <i class="fa fa-cloud-upload-alt" style="font-size: 2rem; color: #fff;"></i>
+                                <video id="showreelPreview" autoplay loop muted playsinline preload="metadata"></video>
+                                <label for="showreelInput" class="upload-overlay" tabindex="0" aria-label="Upload showreel video">
+                                    <i class="fa fa-cloud-upload-alt" style="font-size: 2rem; color: #fff;" aria-hidden="true"></i>
                                     <input type="file" id="showreelInput" accept="video/*" style="display:none;">
-                                </div>
+                                </label>
                             </div>
                             <p class="hint">Triggered by the homepage showreel button.</p>
                         </div>
@@ -131,13 +127,13 @@
 
     <!-- 5. JavaScript Bootloading -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <script defer src="../js/config.js"></script>
-    <script defer src="../js/utils.js"></script>
-    <script defer src="../js/ui-classes.js"></script>
-    <script defer src="../js/api-service.js"></script>
-    <script defer src="js/hero_manage.js"></script>
-    <script defer src="js/sidebar-loader.js?v=4"></script>
-    <script defer src="../js/cursor-loader.js"></script>
+    <script defer src="../js/config.js?v=6"></script>
+    <script defer src="../js/utils.js?v=6"></script>
+    <script defer src="../js/ui-classes.js?v=6"></script>
+    <script defer src="../js/api-service.js?v=6"></script>
+    <script defer src="js/sidebar-loader.js?v=6"></script>
+    <script defer src="js/hero_manage.js?v=6"></script>
+    <script defer src="../js/cursor-loader.js?v=6"></script>
 </body>
 
 </html>

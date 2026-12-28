@@ -2,33 +2,10 @@
  * AlGraphy Studio — Employees Management Styles
  */
 
-.content {
-    display: block;
-    padding: 40px;
-    overflow-y: auto;
-    background: transparent;
-}
-
-.workspace-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 40px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.workspace-header h1 {
-    font-size: 2rem;
-    font-weight: 850;
-    color: #fff;
-    margin: 0;
-}
-
 /* Employees Grid */
 .admin-grid-layout {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 30px;
 }
 
@@ -37,21 +14,17 @@
     border: 1px solid var(--border-dim);
     border-radius: 20px;
     overflow: hidden;
-    transition: border-color 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-                background 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-                box-shadow 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-                transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
     display: flex;
     flex-direction: column;
-    min-height: 380px; /* Fixed stable height */
-    opacity: 1;        /* Default visible — JS animates from 0 */
-    will-change: opacity, transform;
+    min-height: 380px;
+    opacity: 1;
 }
 
 .emp-admin-card:hover {
     border-color: var(--primary);
     background: rgba(220, 39, 38, 0.05);
-    transform: translateY(-8px);
+    transform: translateY(-6px);
     box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
 }
 
@@ -65,7 +38,7 @@
     justify-content: center;
     font-size: 7rem;
     color: var(--primary);
-    transition: 0.4s;
+    transition: color 0.3s ease, opacity 0.3s ease;
     background-size: cover;
     background-position: center;
 }
@@ -80,10 +53,18 @@
     text-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
 }
 
+.emp-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
 .emp-role-tag {
-    position: absolute;
-    top: 15px;
-    right: 15px;
+    display: inline-flex;
+    align-items: center;
     background: var(--primary);
     color: #fff;
     padding: 5px 12px;
@@ -91,7 +72,10 @@
     font-size: 0.7rem;
     font-weight: 800;
     text-transform: uppercase;
+    letter-spacing: 0.4px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .emp-info {
@@ -99,13 +83,14 @@
     flex-grow: 1;
     display: flex;
     flex-direction: column;
-    position: relative;
+    min-width: 0;
 }
 
 .emp-info h3 {
-    font-size: 1.3rem;
-    margin-bottom: 5px;
+    font-size: 1.25rem;
+    margin-bottom: 8px;
     font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .emp-details {
@@ -115,27 +100,29 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .emp-details i {
     color: var(--primary);
+    flex-shrink: 0;
 }
 
 .card-actions {
     display: flex;
     gap: 12px;
-    margin-top: 25px;
+    margin-top: auto;
+    padding-top: 18px;
 }
 
 .edit-btn,
 .delete-btn {
-    flex-grow: 1;
-    padding: 12px;
     border-radius: 10px;
     font-weight: 600;
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -143,6 +130,8 @@
 }
 
 .edit-btn {
+    flex-grow: 1;
+    padding: 12px;
     background: var(--border-dim);
     border: 1px solid var(--border-dim);
     color: #fff;
@@ -154,6 +143,8 @@
 }
 
 .delete-btn {
+    flex-grow: 0;
+    padding: 12px 18px;
     background: rgba(255, 77, 77, 0.1);
     color: #ff4d4d;
     border: 1px solid rgba(255, 77, 77, 0.2);
@@ -168,21 +159,17 @@
 /* Responsive Scaling */
 @media (max-width: 1600px) {
     .admin-grid-layout {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 1200px) {
     .admin-grid-layout {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 768px) {
-    .content {
-        padding: 20px 16px;
-    }
-
     .admin-grid-layout {
         grid-template-columns: 1fr;
         gap: 20px;
@@ -193,47 +180,26 @@
     }
 
     .emp-preview-tile {
-        height: 220px;
+        height: 185px;
     }
 
     .emp-role-tag {
         font-size: 0.65rem;
         padding: 4px 10px;
-        top: 10px;
-        right: 10px;
     }
 
     .emp-info {
-        padding: 24px 20px;
+        padding: 20px 18px;
     }
 
     .emp-info h3 {
-        font-size: 1.35rem;
-    }
-
-    .workspace-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 16px;
-        padding-bottom: 24px;
-    }
-
-    .header-actions-wrapper {
-        width: 100%;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 12px;
-    }
-
-    .add-svc-btn {
-        width: 100%;
-        justify-content: center;
+        font-size: 1.15rem;
     }
 }
 
 .modal-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 15px;
 }
 

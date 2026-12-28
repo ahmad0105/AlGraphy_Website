@@ -69,7 +69,10 @@ class DashboardHandler {
 
                 // Update avatar if provided
                 if (this.avatarImg && data.user.profile_image) {
-                    this.avatarImg.src = sanitizeDashboardUrl(data.user.profile_image, '../Assets/image/default_avatar.png');
+                    const resolvedAvatar = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
+                        ? Utils.resolveAssetUrl(data.user.profile_image, '../Assets/image/default_avatar.png')
+                        : data.user.profile_image;
+                    this.avatarImg.src = sanitizeDashboardUrl(resolvedAvatar, '../Assets/image/default_avatar.png');
                 }
 
                 // Fetch Recent Studio Projects (Mosaic)
@@ -119,19 +122,24 @@ class DashboardHandler {
                 if (monthText) monthText.innerText = s.month;
 
                 const end = s.percentage;
-                const duration = 1.8; // Cinematic duration
-                
-                const animation = { val: 0 };
-                gsap.to(animation, {
-                    val: end,
-                    duration: duration,
-                    ease: "power2.out",
-                    onUpdate: () => {
-                        const current = Math.round(animation.val);
-                        circle.style.setProperty('--i', `${current}%`);
-                        if (percentText) percentText.innerHTML = `${current}<small>%</small>`;
-                    }
-                });
+                if (window.gsap) {
+                    const duration = 1.8; // Cinematic duration
+                    const animation = { val: 0 };
+                    gsap.to(animation, {
+                        val: end,
+                        duration: duration,
+                        ease: "power2.out",
+                        onUpdate: () => {
+                            const current = Math.round(animation.val);
+                            circle.style.setProperty('--i', `${current}%`);
+                            if (percentText) percentText.innerHTML = `${current}<small>%</small>`;
+                        }
+                    });
+                } else {
+                    const current = Math.round(end);
+                    circle.style.setProperty('--i', `${current}%`);
+                    if (percentText) percentText.innerHTML = `${current}<small>%</small>`;
+                }
             }
         } catch (err) {
             console.error("Radar Sync Failed:", err);
@@ -149,7 +157,12 @@ class DashboardHandler {
             const data = await APIService.fetchServices();
             if (data.status === 'success' && data.categories) {
                 listContainer.innerHTML = ''; // Clear loader
-                
+
+                if (data.categories.length === 0) {
+                    listContainer.innerHTML = '<div class="panel-empty-state">No service categories yet.</div>';
+                    return;
+                }
+
                 data.categories.forEach(cat => {
                     const itemHtml = `
                         <div class="day-and-activity">
@@ -164,9 +177,12 @@ class DashboardHandler {
                     `;
                     listContainer.insertAdjacentHTML('beforeend', itemHtml);
                 });
+            } else {
+                listContainer.innerHTML = '<div class="panel-error-state">Unable to load service categories.</div>';
             }
         } catch (err) {
             console.error("Failed to load service categories:", err);
+            listContainer.innerHTML = '<div class="panel-error-state">Unable to load service categories.</div>';
         }
     }
 
@@ -181,20 +197,22 @@ class DashboardHandler {
             const data = await APIService.fetchEmployees();
             if (data.status === 'success' && data.employees) {
                 talentContainer.innerHTML = ''; // Clear onboarding text
-                
+
+                if (data.employees.length === 0) {
+                    talentContainer.innerHTML = '<div style="padding: 14px; color: var(--text-muted); font-size: 0.88rem;">No team members found.</div>';
+                    return;
+                }
+
                 // Limit to 5
                 const latestFive = data.employees.slice(0, 5);
                 
                 latestFive.forEach(emp => {
                     const cloudDefault = 'https://res.cloudinary.com/virgvitp/image/upload/v1776688393/izxyozx3bjl3tmeoh4np.jpg';
                     const localFallback = '../Assets/image/default_avatar.png';
-                    let avatarPath = emp.profile_pic || cloudDefault;
-                    
-                    // If it's a local database path, build it fully
-                    if (avatarPath && !avatarPath.startsWith('http') && !avatarPath.startsWith('/')) {
-                        const baseUrl = CONFIG.API.BASE_URL.replace('/algraphybackend/public/api', '');
-                        avatarPath = `${baseUrl}/algraphybackend/public/${avatarPath}`;
-                    }
+                    const rawAvatar = emp.profile_pic || cloudDefault;
+                    const avatarPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
+                        ? Utils.resolveAssetUrl(rawAvatar, localFallback)
+                        : rawAvatar;
                     
                     const safeAvatar = escapeDashboardHtml(sanitizeDashboardUrl(avatarPath, localFallback));
                     const safeFallback = escapeDashboardHtml(localFallback);
@@ -214,9 +232,12 @@ class DashboardHandler {
                     `;
                     talentContainer.insertAdjacentHTML('beforeend', itemHtml);
                 });
+            } else {
+                talentContainer.innerHTML = '<div style="padding: 14px; color: var(--text-muted); font-size: 0.88rem;">Unable to load team roster right now.</div>';
             }
         } catch (err) {
             console.error("Failed to load talent pool:", err);
+            talentContainer.innerHTML = '<div style="padding: 14px; color: var(--text-muted); font-size: 0.88rem;">Unable to load team roster right now.</div>';
         }
     }
 
@@ -232,11 +253,16 @@ class DashboardHandler {
             if (res.status === 'success' && res.projects) {
                 // Clear existing static placeholders
                 activityContainer.innerHTML = '';
-                
+
+                if (res.projects.length === 0) {
+                    activityContainer.innerHTML = '<div class="panel-empty-state">No recent projects yet.</div>';
+                    return;
+                }
+
                 res.projects.forEach((proj, index) => {
-                    let imgPath = proj.Main_Image || '../Assets/image/Aura.png';
-                    // Ensure relative paths from DB point to root
-                    if (imgPath.startsWith('Assets') || imgPath.startsWith('algraphybackend')) imgPath = '../'+ imgPath;
+                    const imgPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
+                        ? Utils.resolveAssetUrl(proj.Main_Image, '../Assets/image/Aura.png')
+                        : (proj.Main_Image || '../Assets/image/Aura.png');
                     
                     const safeImg = escapeDashboardHtml(sanitizeDashboardUrl(imgPath, '../Assets/image/Aura.png'));
                     const safeProjName = escapeDashboardHtml(proj.Project_name);
@@ -250,9 +276,12 @@ class DashboardHandler {
                     `;
                     activityContainer.insertAdjacentHTML('beforeend', itemHtml);
                 });
+            } else {
+                activityContainer.innerHTML = '<div class="panel-error-state">Unable to load recent projects.</div>';
             }
         } catch (error) {
             console.error("Failed to render recent activities:", error);
+            activityContainer.innerHTML = '<div class="panel-error-state">Unable to load recent projects.</div>';
         }
     }
 
@@ -267,13 +296,22 @@ class DashboardHandler {
             const data = await APIService.fetchLeads();
             if (data.status === 'success' && data.leads) {
                 listContainer.innerHTML = '';
-                
+
+                if (data.leads.length === 0) {
+                    listContainer.innerHTML = '<div class="panel-empty-state">No recent inquiries yet.</div>';
+                    return;
+                }
+
                 // Show latest 4 leads
                 const latestLeads = data.leads.slice(0, 4);
 
                 latestLeads.forEach(lead => {
                     const initial = lead.Client_Name ? lead.Client_Name.charAt(0).toUpperCase() : '?';
-                    const date = lead.Created_At ? new Date(lead.Created_At).toLocaleDateString() : 'New';
+                    const date = lead.Created_At
+                        ? ((typeof Utils !== 'undefined' && typeof Utils.formatDateSafe === 'function')
+                            ? Utils.formatDateSafe(lead.Created_At)
+                            : new Date(lead.Created_At).toLocaleDateString())
+                        : 'New';
 
                     const itemHtml = `
                         <div class="card">
@@ -290,9 +328,12 @@ class DashboardHandler {
                     `;
                     listContainer.insertAdjacentHTML('beforeend', itemHtml);
                 });
+            } else {
+                listContainer.innerHTML = '<div class="panel-error-state">Unable to load recent inquiries.</div>';
             }
         } catch (err) {
             console.error("Failed to load inquiries:", err);
+            listContainer.innerHTML = '<div class="panel-error-state">Unable to load recent inquiries.</div>';
         }
     }
 }

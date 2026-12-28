@@ -53,16 +53,14 @@ class ThemeAnimator {
                 });
             });
 
-            // BLUR EVENT: Graceful return to base state
+            // BLUR EVENT: Graceful return to CSS-defined base state
             input.addEventListener('blur', () => {
-                const defaultLabelColor = '#ffffff';
-                const defaultBorderColor = 'rgba(255,255,255,0.1)';
-
-                if (label) gsap.to(label, { color: defaultLabelColor, duration: 0.3 });
+                if (label) gsap.to(label, { color: '', duration: 0.3, clearProps: 'color' });
                 gsap.to(input, {
-                    borderColor: defaultBorderColor,
-                    boxShadow: `none`,
-                    duration: 0.3
+                    borderColor: '',
+                    boxShadow: '',
+                    duration: 0.3,
+                    clearProps: 'borderColor,boxShadow'
                 });
             });
         });

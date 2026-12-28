@@ -72,14 +72,24 @@ class PremiumCursor {
         });
 
         // Hover Effect using Event Delegation
-        const interactiveSelector = 'a, button, .nav-item, [onclick], [role="button"], input, select, textarea, .clickable, .service-card, .project-item, .magnetic-wrap';
+        const interactiveSelector = 'a, button, .nav-item, [onclick], [role="button"], input[type="submit"], input[type="button"], .clickable, .service-card, .project-item, .magnetic-wrap';
+        const inputSelector = 'input:not([type="submit"]):not([type="button"]):not([type="reset"]), select, textarea';
+
         document.addEventListener("mouseover", (e) => {
+            if (e.target.closest(inputSelector)) {
+                this.cursor.classList.add('cursor-hidden-input');
+                this.cursor.classList.remove('active');
+                return;
+            }
             if (e.target.closest(interactiveSelector)) {
                 this.cursor.classList.add('active');
             }
         });
 
         document.addEventListener("mouseout", (e) => {
+            if (e.target.closest(inputSelector)) {
+                this.cursor.classList.remove('cursor-hidden-input');
+            }
             if (e.target.closest(interactiveSelector)) {
                 this.cursor.classList.remove('active');
             }

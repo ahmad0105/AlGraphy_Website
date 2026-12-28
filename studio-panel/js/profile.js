@@ -79,11 +79,9 @@ class ProfileHandler {
 
             // Sync avatar image
             if (data.user.profile_image) {
-                let imgPath = data.user.profile_image;
-                // Fix path if it starts with Assets or algraphybackend but doesn't have parent jump
-                if (imgPath.startsWith('Assets') || imgPath.startsWith('algraphybackend')) {
-                    imgPath = '../' + imgPath;
-                }
+                const imgPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
+                    ? Utils.resolveAssetUrl(data.user.profile_image, '../Assets/image/default_avatar.png')
+                    : data.user.profile_image;
                 if (!/^(?:javascript|vbscript):/i.test(imgPath)) {
                     this.avatarImg.src = imgPath;
                 }
@@ -170,10 +168,9 @@ class ProfileHandler {
             
             // Sync final image from server if returned
             if (data.profile_image) {
-                let imgPath = data.profile_image;
-                if (imgPath.startsWith('Assets') || imgPath.startsWith('algraphybackend')) {
-                    imgPath = '../'+ imgPath;
-                }
+                const imgPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
+                    ? Utils.resolveAssetUrl(data.profile_image, '../Assets/image/default_avatar.png')
+                    : data.profile_image;
                 this.avatarImg.src = imgPath;
             }
             
@@ -221,26 +218,35 @@ class FooterManager {
         if (this.closeBtn) this.closeBtn.onclick = () => this.closeModal();
         if (this.form) this.form.onsubmit = (e) => this.handleSubmit(e);
 
-        window.onclick = (e) => {
-            if (e.target == this.modal) this.closeModal();
-        };
+        window.addEventListener('click', (e) => {
+            if (e.target === this.modal) this.closeModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.modal && this.modal.style.display === 'flex') {
+                this.closeModal();
+            }
+        });
     }
 
     async loadData() {
+        this.workspace.innerHTML = `<div class="panel-loading-state"><i class="fa fa-spinner fa-spin"></i><p>Loading footer links...</p></div>`;
         try {
             const res = await APIService.fetchFooterData();
             if (res.status === 'success') {
-                this.links = res.data;
+                this.links = res.data || [];
                 this.render();
+            } else {
+                this.workspace.innerHTML = `<div class="panel-error-state">${escapeProfileHtml(res.message || 'Failed to load footer links.')}</div>`;
             }
         } catch (err) {
             console.error("Footer load error:", err);
+            this.workspace.innerHTML = `<div class="panel-error-state">Failed to load footer links.</div>`;
         }
     }
 
     render() {
         if (this.links.length === 0) {
-            this.workspace.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted); background:var(--bg-card); border-radius:15px; border:1px dashed var(--border-color);">No footer links found.</div>`;
+            this.workspace.innerHTML = `<div class="panel-empty-state">No footer links found.</div>`;
             return;
         }
 
@@ -277,7 +283,13 @@ class FooterManager {
                 this.workspace.appendChild(card);
             });
         });
-        gsap.from(".footer-link-card", { opacity: 0, stagger: 0.08, duration: 0.5, ease: "power2.out" });
+        if (window.gsap) {
+            gsap.fromTo(
+                ".footer-link-card",
+                { opacity: 0, y: 12 },
+                { opacity: 1, y: 0, stagger: 0.08, duration: 0.5, ease: "power2.out", clearProps: "transform,opacity" }
+            );
+        }
     }
 
     openModal(id = null) {
@@ -294,11 +306,23 @@ class FooterManager {
             }
         }
         this.modal.style.display = 'flex';
-        gsap.from(".modal-content", { y: 30, opacity: 0, duration: 0.4 });
+        document.body.classList.add('modal-open');
+        const content = this.modal.querySelector('.modal-content');
+        if (window.gsap && content) {
+            gsap.fromTo(
+                content,
+                { y: 30, opacity: 0 },
+                { y: 0, opacity: 1, duration: 0.4, ease: "power2.out", clearProps: "transform,opacity" }
+            );
+        }
     }
 
     closeModal() {
         this.modal.style.display = 'none';
+        const anyOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
+            (m) => m.style.display === 'flex' || m.classList.contains('active')
+        );
+        document.body.classList.toggle('modal-open', anyOpen);
     }
 
     async handleSubmit(e) {

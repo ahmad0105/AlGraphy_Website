@@ -22,8 +22,8 @@
     <link rel="stylesheet" href="../css/libs/fontawesome/css/all.min.css">
 
     <!-- CSS -->
-    <link rel="stylesheet" href="css/dashboard.css?v=4">
-    <link rel="stylesheet" href="../css/cursor.css?v=4">
+    <link rel="stylesheet" href="css/dashboard.css?v=6">
+    <link rel="stylesheet" href="../css/cursor.css?v=6">
 </head>
 
 <body>
@@ -52,18 +52,19 @@
                 <!-- Middle Section: Service Categories Schedule -->
                 <div class="left-bottom">
                     <div class="weekly-schedule">
-                        <h1 style="font-size: 1.4rem; margin-bottom: 20px;">Studio Offerings</h1>
+                        <h2 class="section-heading">Studio Offerings</h2>
                         <div id="serviceCategoriesList">
                             <!-- Injected by JS -->
-                            <div style="text-align:center; padding: 20px; color:var(--text-muted);">
-                                <i class="fa fa-spinner fa-spin"></i> Loading categories...
+                            <div class="panel-loading-state">
+                                <i class="fa fa-spinner fa-spin"></i>
+                                <p>Loading categories...</p>
                             </div>
                         </div>
                     </div>
 
                     <!-- Small Stats Card inside Left Column -->
                     <div class="friends-activity">
-                        <h1>Recent Inquiries</h1>
+                        <h2>Recent Inquiries</h2>
                         <div id="leadsActivityList">
                             <!-- Injected by JS -->
                         </div>
@@ -75,14 +76,14 @@
             <div class="right-content">
                 <div class="user-info">
                     <div class="icon-container">
-                        <i class="fa fa-cog" onclick="window.location.href='profile'"></i>
+                        <a href="profile" aria-label="Account settings"><i class="fa fa-cog" aria-hidden="true"></i></a>
                     </div>
                     <h4 class="displayUserName">Admin</h4>
                     <img id="profileAvatar" src="../Assets/image/default_avatar.png" alt="Profile">
                 </div>
 
                 <div class="active-calories">
-                    <h1 style="font-size: 1.1rem;">Project Completion Radar</h1>
+                    <h2 class="radar-heading">Project Completion Radar</h2>
                     <div class="active-calories-container">
                         <div class="box">
                             <div class="circle" style="--i:0%;">
@@ -97,8 +98,8 @@
                     </div>
                 </div>
 
-                <div class="best-talent-card" style="margin-top: 40px;">
-                    <h1 style="font-size: 1.2rem; margin-bottom: 20px;">Recent Talent</h1>
+                <div class="best-talent-card">
+                    <h2 class="talent-heading">Recent Talent</h2>
                     <div class="talent-list" id="recentEmployeesList">
                         <!-- Injected by JS -->
                     </div>
@@ -110,12 +111,12 @@
 
     <!-- Scripts -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <script defer src="../js/config.js"></script>
-    <script defer src="../js/utils.js"></script>
-    <script defer src="../js/ui-classes.js"></script>
-    <script defer src="../js/api-service.js"></script>
-    <script defer src="js/dashboard.js"></script>
-    <script defer src="js/sidebar-loader.js?v=4"></script>
-    <script defer src="../js/cursor-loader.js"></script>
+    <script defer src="../js/config.js?v=6"></script>
+    <script defer src="../js/utils.js?v=6"></script>
+    <script defer src="../js/ui-classes.js?v=6"></script>
+    <script defer src="../js/api-service.js?v=6"></script>
+    <script defer src="js/sidebar-loader.js?v=6"></script>
+    <script defer src="js/dashboard.js?v=6"></script>
+    <script defer src="../js/cursor-loader.js?v=6"></script>
 </body>
 </html>

@@ -44,6 +44,12 @@
     border: 0;
 }
 
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
 /* 1. Global Wrapper & Base Setup */
 body {
     display: flex;
@@ -52,9 +58,10 @@ body {
     min-height: 100vh;
     background: var(--bg-deep);
     width: 100%;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     margin: 0;
-    padding: 0;
+    padding: 24px 16px;
     font-family: "Quicksand", sans-serif;
 }
 
@@ -225,11 +232,26 @@ body {
     margin-top: 10px;
 }
 
-.inputBx input.submit-btn:hover,
-.submit-btn:hover {
+.inputBx input.submit-btn:hover:not(:disabled),
+.submit-btn:hover:not(:disabled) {
     background: var(--primary-dark);
     border-color: var(--primary-dark);
     filter: drop-shadow(0 0 12px var(--primary-glow));
+}
+
+.inputBx input.submit-btn:disabled,
+.submit-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+.back-to-home:focus-visible,
+.auth-toggle-btn:focus-visible,
+.inputBx input:focus-visible,
+.submit-btn:focus-visible,
+.auth-switch a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
 }
 
 .auth-switch {

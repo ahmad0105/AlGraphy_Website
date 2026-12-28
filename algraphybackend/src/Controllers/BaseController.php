@@ -109,21 +109,30 @@ abstract class BaseController
                 'bg_video', 'bg_video_url', 'showreel_video', 'showreel_video_url',
                 'image_url', 'Main_Image', 'Image_URL', 'profile_pic', 'profile_image'
             ];
-            array_walk_recursive($data, function (&$item, $key) use ($urlKeys) {
-                if (!is_string($item) || $item === '') {
-                    return;
+            $fixRecursive = function (array &$arr, ?string $parentKey = null) use (&$fixRecursive, $urlKeys): void {
+                foreach ($arr as $key => &$item) {
+                    if (is_array($item)) {
+                        $nextParent = is_string($key) ? $key : $parentKey;
+                        $fixRecursive($item, $nextParent);
+                        continue;
+                    }
+                    if (!is_string($item) || $item === '') {
+                        continue;
+                    }
+                    $isNamedUrlKey = is_string($key) && in_array($key, $urlKeys, true);
+                    $isGalleryItem = is_int($key) && $parentKey === 'gallery';
+                    if (!$isNamedUrlKey && !$isGalleryItem) {
+                        continue;
+                    }
+                    if (
+                        preg_match('#^https?://#i', $item) ||
+                        preg_match('#^(Assets|algraphybackend|uploads)/\S#', $item)
+                    ) {
+                        $item = $this->fixUrl($item);
+                    }
                 }
-                $isUrlField = in_array((string)$key, $urlKeys, true) || is_int($key);
-                if (!$isUrlField) {
-                    return;
-                }
-                if (
-                    preg_match('#^https?://#i', $item) ||
-                    preg_match('#^(Assets|algraphybackend|uploads)/\S#', $item)
-                ) {
-                    $item = $this->fixUrl($item);
-                }
-            });
+            };
+            $fixRecursive($data);
         }
 
         header("Content-Type: application/json; charset=UTF-8");
@@ -219,13 +228,97 @@ abstract class BaseController
     }
 
     /**
+     * Ensures the request uses the POST HTTP method.
+     */
+    protected function requirePostMethod(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->errorResponse("Method not allowed. Use POST.", 405);
+        }
+    }
+
+    /**
+     * Verifies that mutating requests originate from an allowed same-origin/configured origin.
+     */
+    protected function verifySameOrigin(): void
+    {
+        $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+        $referer = trim((string)($_SERVER['HTTP_REFERER'] ?? ''));
+
+        $source = $origin !== '' ? $origin : $referer;
+        if ($source === '') {
+            return;
+        }
+
+        $parts = parse_url($source);
+        $sourceHost = strtolower((string)($parts['host'] ?? ''));
+        $sourcePort = isset($parts['port']) ? ':' . $parts['port'] : '';
+        $sourceOrigin = strtolower((string)($parts['scheme'] ?? '') . '://' . $sourceHost . $sourcePort);
+
+        $serverHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+        $allowedHosts = ['localhost', '127.0.0.1', 'al-graphy-website-two.vercel.app'];
+        if ($serverHost !== '') {
+            $allowedHosts[] = strtolower(explode(':', $serverHost)[0]);
+        }
+        $appOrigin = getenv('APP_ORIGIN');
+        if ($appOrigin !== false && trim($appOrigin) !== '') {
+            $appHost = parse_url(trim($appOrigin), PHP_URL_HOST);
+            if ($appHost) {
+                $allowedHosts[] = strtolower((string)$appHost);
+            }
+        }
+
+        if (
+            $sourceHost === '' ||
+            (!in_array($sourceHost, $allowedHosts, true) &&
+             $sourceOrigin !== 'https://' . $serverHost &&
+             $sourceOrigin !== 'http://' . $serverHost)
+        ) {
+            $this->errorResponse("Cross-origin request blocked.", 403);
+        }
+    }
+
+    /**
+     * Checks whether a file input was uploaded, failing on PHP upload errors other than UPLOAD_ERR_NO_FILE.
+     */
+    protected function hasUploadedFile(string $field): bool
+    {
+        if (!isset($_FILES[$field])) {
+            return false;
+        }
+        $err = $_FILES[$field]['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($err === UPLOAD_ERR_NO_FILE) {
+            return false;
+        }
+        if ($err !== UPLOAD_ERR_OK) {
+            $this->errorResponse("File upload failed (error code {$err}).", 400);
+        }
+        return true;
+    }
+
+    /**
+     * Validates an optional YYYY-MM-DD date string, returning null when empty.
+     */
+    protected function validateDateYmd(?string $raw, string $fieldLabel): ?string
+    {
+        $val = trim((string)($raw ?? ''));
+        if ($val === '') {
+            return null;
+        }
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $val, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+            $this->errorResponse("Invalid {$fieldLabel} format. Use YYYY-MM-DD.", 400);
+        }
+        return $val;
+    }
+
+    /**
      * Standardized error response.
      */
-    protected function errorResponse(string $message, int $code = 400): void 
+    protected function errorResponse(string $message, int $code = 400, array $extra = []): void 
     {
-        $this->sendJson([
+        $this->sendJson(array_merge([
             "status" => "error",
             "message" => $message
-        ], $code);
+        ], $extra), $code);
     }
 }

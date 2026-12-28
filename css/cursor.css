@@ -13,7 +13,7 @@
     pointer-events: none;
     z-index: 999999; /* Max Priority */
     opacity: 0; /* Hidden until JS initializes */
-    transition: opacity 0.3s ease, background-color 0.3s ease, width 0.3s ease, height 0.3s ease, box-shadow 0.3s ease;
+    transition: opacity 0.3s ease, background-color 0.3s ease, scale 0.3s ease, box-shadow 0.3s ease;
     box-shadow: 0 0 10px rgba(220, 39, 38, 0.4);
     /* GSAP will handle the transform */
     will-change: transform;
@@ -30,14 +30,29 @@
     }
 }
 
-/* Hover State - Elegant Expansion */
+/* Hover State - Elegant Expansion via GPU-friendly scale */
 .custom-cursor.active,
 .custom-cursor.hovered {
-    width: 35px;
-    height: 35px;
+    scale: 2.9;
     background-color: rgba(220, 39, 38, 0.15);
-    border: 1.5px solid #dc2726;
+    border: 0.6px solid #dc2726;
     box-shadow: 0 0 20px rgba(220, 39, 38, 0.6);
+}
+
+/* Hide custom cursor over text inputs and restore native text/pointer cursors */
+.custom-cursor.cursor-hidden-input {
+    opacity: 0 !important;
+}
+
+@media (pointer: fine) {
+    body.custom-cursor-active input:not([type="submit"]):not([type="button"]):not([type="reset"]),
+    body.custom-cursor-active textarea {
+        cursor: text !important;
+    }
+
+    body.custom-cursor-active select {
+        cursor: pointer !important;
+    }
 }
 
 /* Hide custom cursor completely on touch/mobile devices */
@@ -49,8 +64,27 @@
 }
 
 /* Hide custom cursor dot inside open modals so native inputs/focus feel clean */
+body.modal-open .custom-cursor,
+body:has(.custom-alert.active) .custom-cursor,
+body:has(.modal-overlay[style*="display: flex"]) .custom-cursor,
 body:has(.contact-modal.active) .custom-cursor,
 body:has(.project-modal.active) .custom-cursor,
 body:has(.video-modal.active) .custom-cursor {
     opacity: 0 !important;
+}
+
+/* Restore native pointer/text cursors inside open modals */
+@media (pointer: fine) {
+    body.custom-cursor-active .contact-modal.active :is(a, button, select),
+    body.custom-cursor-active .project-modal.active :is(a, button),
+    body.custom-cursor-active .video-modal.active :is(a, button),
+    body.custom-cursor-active .custom-alert.active button,
+    body.custom-cursor-active .modal-overlay[style*="display: flex"] :is(a, button, select) {
+        cursor: pointer !important;
+    }
+
+    body.custom-cursor-active .contact-modal.active :is(input, textarea),
+    body.custom-cursor-active .modal-overlay[style*="display: flex"] :is(input, textarea) {
+        cursor: text !important;
+    }
 }

@@ -14,15 +14,19 @@ window.fetchAndRenderClients = async function() {
     const container = document.getElementById('clients-admin-workspace');
     if (!container) return;
 
+    container.innerHTML = '<div class="panel-loading-state"><i class="fa fa-spinner fa-spin"></i><p>Loading clients...</p></div>';
+
     try {
         const data = await APIService.fetchClients();
         
         if (data.status === 'success') {
             renderClientsAdmin(data.clients, container);
+        } else {
+            container.innerHTML = `<div class="panel-error-state">${escapeClientHtml(data.message || 'Failed to load clients.')}</div>`;
         }
     } catch (error) {
         console.error('Error fetching clients:', error);
-        container.innerHTML = '<div style="color:red; padding:40px; text-align:center;">Failed to load clients.</div>';
+        container.innerHTML = '<div class="panel-error-state">Failed to load clients.</div>';
     }
 };
 
@@ -30,7 +34,7 @@ function renderClientsAdmin(clients, container) {
     container.innerHTML = '';
     
     if (clients.length === 0) {
-        container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:50px; color:var(--text-muted);">No clients found. Click "Add Client" to start.</div>';
+        container.innerHTML = '<div class="panel-empty-state">No clients found. Click "Add Client" to start.</div>';
         return;
     }
 
@@ -60,6 +64,25 @@ function renderClientsAdmin(clients, container) {
     });
 }
 
+function syncClientModalBodyState() {
+    const anyOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
+        (m) => m.style.display === 'flex' || m.classList.contains('active')
+    );
+    document.body.classList.toggle('modal-open', anyOpen);
+}
+
+function openClientModal(modal) {
+    if (!modal) return;
+    modal.style.display = 'flex';
+    document.body.classList.add('modal-open');
+}
+
+function closeClientModal(modal) {
+    if (!modal) return;
+    modal.style.display = 'none';
+    syncClientModalBodyState();
+}
+
 function openEditClientModal(client) {
     const modal = document.getElementById('editClientModal');
     if (!modal) return;
@@ -67,8 +90,11 @@ function openEditClientModal(client) {
     document.getElementById('editClientId').value = client.ID;
     document.getElementById('editClientNameInput').value = client.Company_name;
     document.getElementById('editClientEmailInput').value = client.Contact_email || '';
+
+    const statusDiv = document.getElementById('clientUpdateStatus');
+    if (statusDiv) statusDiv.innerText = '';
     
-    modal.style.display = 'flex';
+    openClientModal(modal);
 }
 
 /**
@@ -114,16 +140,19 @@ document.getElementById('editClientForm')?.addEventListener('submit', async (e) 
             statusDiv.style.color = '#00ff00';
             statusDiv.innerText = 'Client details updated!';
             setTimeout(() => {
-                document.getElementById('editClientModal').style.display = 'none';
+                closeClientModal(document.getElementById('editClientModal'));
                 statusDiv.innerText = '';
+                submitBtn.innerText = 'SAVE CHANGES';
+                submitBtn.disabled = false;
                 window.fetchAndRenderClients();
             }, 1000);
         } else {
-            alert('Error: ' + res.message);
+            submitBtn.innerText = 'SAVE CHANGES';
+            submitBtn.disabled = false;
+            alert('Error: ' + (res.message || res.error || 'Update failed.'));
         }
     } catch (err) {
         console.error('Update failed:', err);
-    } finally {
         submitBtn.innerText = 'SAVE CHANGES';
         submitBtn.disabled = false;
     }
@@ -132,17 +161,30 @@ document.getElementById('editClientForm')?.addEventListener('submit', async (e) 
 /**
  * UI Controls
  */
+const editClientModalEl = document.getElementById('editClientModal');
+const addClientModalEl = document.getElementById('addClientModal');
 document.getElementById('closeClientModal')?.addEventListener('click', () => {
-    document.getElementById('editClientModal').style.display = 'none';
+    closeClientModal(editClientModalEl);
 });
 
 document.getElementById('closeAddClientModal')?.addEventListener('click', () => {
-    document.getElementById('addClientModal').style.display = 'none';
+    closeClientModal(addClientModalEl);
+});
+
+window.addEventListener('click', (e) => {
+    if (e.target === editClientModalEl) closeClientModal(editClientModalEl);
+    if (e.target === addClientModalEl) closeClientModal(addClientModalEl);
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        if (editClientModalEl && editClientModalEl.style.display === 'flex') closeClientModal(editClientModalEl);
+        if (addClientModalEl && addClientModalEl.style.display === 'flex') closeClientModal(addClientModalEl);
+    }
 });
 
 // Show Add Client Modal
 document.getElementById('addNewClientBtn')?.addEventListener('click', () => {
-    document.getElementById('addClientModal').style.display = 'flex';
+    openClientModal(addClientModalEl);
     document.getElementById('addClientForm').reset();
     document.getElementById('addClientStatus').innerText = '';
 });
@@ -165,21 +207,23 @@ document.getElementById('addClientForm')?.addEventListener('submit', async (e) =
             statusDiv.style.color = '#00ff88';
             statusDiv.innerText = 'Client registered successfully!';
             setTimeout(() => {
-                document.getElementById('addClientModal').style.display = 'none';
+                closeClientModal(addClientModalEl);
+                submitBtn.disabled = false;
                 window.fetchAndRenderClients();
             }, 1500);
         } else {
-            throw new Error(data.error || 'Failed to add client');
+            throw new Error(data.message || data.error || 'Failed to add client');
         }
     } catch (err) {
         statusDiv.style.color = '#ff4d4d';
         statusDiv.innerText = err.message;
-    } finally {
         submitBtn.disabled = false;
     }
 });
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    const isAuthorized = window.algraphyAuthReady ? await window.algraphyAuthReady : Boolean(window.algraphyIsEmployee);
+    if (!isAuthorized) return;
     window.fetchAndRenderClients();
     console.log("Clients Management Module: Active");
 });

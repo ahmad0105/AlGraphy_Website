@@ -3,39 +3,6 @@
  * Only project-specific overrides and grid logic.
  */
 
-/* Content Area Fixes */
-.content {
-    display: block;
-    padding: 40px;
-    overflow-y: auto;
-    background: transparent;
-}
-
-.workspace-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 40px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.workspace-header h1 {
-    font-size: 2rem;
-    font-weight: 850;
-    color: #fff;
-    margin: 0;
-}
-
-
-.header-actions-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-}
-
-/* Inline UI Styles Centralized in Dashboard.css */
-
 /* Inline Header Edit Form */
 .project-header-form {
     display: flex;
@@ -60,7 +27,7 @@
 /* Projects Grid */
 .admin-grid-layout {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 30px;
 }
 
@@ -69,7 +36,7 @@
     border: 1px solid var(--border-dim);
     border-radius: 20px;
     overflow: hidden;
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
     display: flex;
     flex-direction: column;
 }
@@ -77,7 +44,7 @@
 .proj-admin-card:hover {
     border-color: var(--primary);
     background: rgba(220, 39, 38, 0.05);
-    transform: translateY(-8px);
+    transform: translateY(-6px);
     box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
 }
 
@@ -87,7 +54,7 @@
     object-fit: cover;
     border-bottom: 1px solid var(--border-dim);
     filter: grayscale(20%);
-    transition: 0.4s;
+    transition: filter 0.3s ease;
 }
 
 .proj-admin-card:hover .proj-preview {
@@ -114,6 +81,7 @@
     font-size: 1.2rem;
     margin-bottom: 12px;
     font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .proj-desc {
@@ -145,7 +113,7 @@
     font-weight: 600;
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -165,7 +133,7 @@
     padding: 12px 18px;
     border-radius: 10px;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -233,23 +201,29 @@
 /* Responsive Scaling */
 @media (max-width: 1600px) {
     .admin-grid-layout {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 1200px) {
     .admin-grid-layout {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 768px) {
-    .content {
-        padding: 20px 16px;
-    }
-
     .project-header-form {
         width: 100%;
+        flex-wrap: nowrap;
+    }
+
+    .project-header-form .settings-card-inline {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .project-header-form .sync-btn-inline {
+        flex-shrink: 0;
     }
 
     .admin-grid-layout {
@@ -258,41 +232,14 @@
     }
 
     .proj-preview {
-        height: 250px;
+        height: 185px;
     }
 
     .proj-info {
-        padding: 30px 20px;
+        padding: 20px 18px;
     }
 
     .proj-info h3 {
-        font-size: 1.5rem;
-    }
-
-    .workspace-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 20px;
-        padding-bottom: 30px;
-    }
-
-    .header-actions-wrapper {
-        width: 100%;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 15px;
-    }
-
-    .add-svc-btn {
-        width: 100%;
-        justify-content: center;
-    }
-
-    .inline-input-group {
-        width: 100%;
-    }
-
-    .inline-input-group input {
-        width: 100%;
+        font-size: 1.15rem;
     }
 }

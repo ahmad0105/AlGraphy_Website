@@ -92,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Enforce auth & role on every /studio-panel/* page
-    enforceAuthAndRole();
+    window.algraphyAuthReady = enforceAuthAndRole().then(() => Boolean(authState.resolved && authState.isEmployee));
 
     if (!placeholder) return;
 
@@ -154,6 +154,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 setDrawerOpen(false);
             }
         });
+
+        const desktopMq = window.matchMedia('(min-width: 901px)');
+        const handleDesktopChange = (e) => {
+            if (e.matches) setDrawerOpen(false);
+        };
+        if (desktopMq.addEventListener) {
+            desktopMq.addEventListener('change', handleDesktopChange);
+        } else if (desktopMq.addListener) {
+            desktopMq.addListener(handleDesktopChange);
+        }
     }
 
     /**

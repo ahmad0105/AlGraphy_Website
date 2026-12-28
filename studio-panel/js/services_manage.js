@@ -21,20 +21,29 @@ window.fetchAndRenderServices = async function() {
     const container = document.getElementById('services-admin-workspace') || document.getElementById('services-list-container');
     if (!container) return;
 
+    container.innerHTML = '<div class="panel-loading-state"><i class="fa fa-spinner fa-spin"></i><p>Loading services...</p></div>';
+
     try {
         const data = await APIService.fetchServices();
         
         if (data.status === 'success') {
-            renderServicesAdmin(data.categories, container);
+            renderServicesAdmin(data.categories || [], container);
+        } else {
+            container.innerHTML = `<div class="panel-error-state">${escapeServiceHtml(data.message || 'Failed to load services.')}</div>`;
         }
     } catch (error) {
         console.error('Error fetching services:', error);
-        container.innerHTML = '<div style="color:red; padding:40px; text-align:center;">Failed to load services. Check server connection.</div>';
+        container.innerHTML = '<div class="panel-error-state">Failed to load services. Check server connection.</div>';
     }
 };
 
 function renderServicesAdmin(categories, container) {
     container.innerHTML = '';
+
+    if (!categories || categories.length === 0) {
+        container.innerHTML = '<div class="panel-empty-state">No service sections found. Click "Add Section" to create one.</div>';
+        return;
+    }
     
     categories.forEach(cat => {
         // Category Header with Edit Action
@@ -71,28 +80,19 @@ function renderServicesAdmin(categories, container) {
         const grid = document.createElement('div');
         grid.className = 'admin-services-grid';
 
+        if (!cat.services || cat.services.length === 0) {
+            grid.innerHTML = '<div class="panel-empty-state">No services in this section yet.</div>';
+            container.appendChild(grid);
+            return;
+        }
+
         cat.services.forEach(svc => {
             const card = document.createElement('div');
             card.className = 'svc-admin-card'; // Matches Projects Design
             
-            let imgPath = svc.image_url ? svc.image_url : '../Assets/GIF/strategy.gif';
-            if (imgPath && typeof imgPath === 'string') {
-                const isVercel = window.location.hostname.includes('vercel.app');
-                
-                if (imgPath.includes('http')) {
-                    // Cloudinary URL - use as is
-                } else if (imgPath.startsWith('Assets') || imgPath.startsWith('algraphybackend')) {
-                    imgPath = '../' + imgPath;
-                } else if (imgPath.startsWith('uploads')) {
-                    if (isVercel) {
-                        // Local upload path on Vercel - Fallback to default GIF because file is missing
-                        imgPath = '../Assets/GIF/strategy.gif';
-                    } else {
-                        const baseUrl = CONFIG.API.BASE_URL.replace('/algraphybackend/public/api', '');
-                        imgPath = `${baseUrl}/algraphybackend/public/${imgPath}`;
-                    }
-                }
-            }
+            const imgPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
+                ? Utils.resolveAssetUrl(svc.image_url, '../Assets/GIF/strategy.gif')
+                : (svc.image_url || '../Assets/GIF/strategy.gif');
 
             const safeImg = escapeServiceHtml(sanitizeServiceUrl(imgPath));
 
@@ -102,17 +102,13 @@ function renderServicesAdmin(categories, container) {
                     <div class="svc-tags">SERVICE OFFERING</div>
                     <h3>${escapeServiceHtml(svc.Service_Name)}</h3>
                     <p class="svc-desc">${escapeServiceHtml(svc.description || 'Professional studio service tailored to your business needs.')}</p>
-                    <div class="svc-meta" style="display: flex; justify-content: space-between; align-items: center;">
-                        <div>
-                            <span><i class="fa fa-tag"></i> ${escapeServiceHtml(svc.Base_Price)}</span>
-                            <span><i class="fa fa-clock"></i> ${escapeServiceHtml(svc.Delivery_Time)}</span>
-                        </div>
-                        <button class="svc-delete-btn" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.5); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.75rem; transition:0.3s; display:flex; align-items:center; gap:6px; font-weight:600;" title="Remove Service">
-                             <i class="fa fa-trash"></i> Delete
-                        </button>
+                    <div class="svc-meta">
+                        <span><i class="fa fa-tag"></i> ${escapeServiceHtml(svc.Base_Price)}</span>
+                        <span><i class="fa fa-clock"></i> ${escapeServiceHtml(svc.Delivery_Time)}</span>
                     </div>
                     <div class="card-actions">
-                        <button class="edit-btn"><i class="fa fa-edit"></i> Adjust Details</button>
+                        <button type="button" class="edit-btn"><i class="fa fa-edit"></i> Adjust Details</button>
+                        <button type="button" class="svc-delete-btn delete-btn" title="Remove Service"><i class="fa fa-trash"></i> Delete</button>
                     </div>
                 </div>
             `;
@@ -144,6 +140,25 @@ async function handleDeleteService(id, name) {
     }
 }
 
+function syncServiceModalBodyState() {
+    const anyOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
+        (m) => m.style.display === 'flex' || m.classList.contains('active')
+    );
+    document.body.classList.toggle('modal-open', anyOpen);
+}
+
+function openServiceModal(modal) {
+    if (!modal) return;
+    modal.style.display = 'flex';
+    document.body.classList.add('modal-open');
+}
+
+function closeServiceModal(modal) {
+    if (!modal) return;
+    modal.style.display = 'none';
+    syncServiceModalBodyState();
+}
+
 function openEditServiceModal(svc) {
     const modal = document.getElementById('editServiceModal');
     if (!modal) return;
@@ -166,7 +181,10 @@ function openEditServiceModal(svc) {
     if(document.getElementById('editSvcTechInput'))
         document.getElementById('editSvcTechInput').value = Array.isArray(tech) ? tech.join(', ') : '';
 
-    modal.style.display = 'flex';
+    const statusDiv = document.getElementById('svcUpdateStatus');
+    if (statusDiv) statusDiv.innerText = '';
+
+    openServiceModal(modal);
 }
 
 function openEditCategoryModal(cat) {
@@ -175,8 +193,11 @@ function openEditCategoryModal(cat) {
 
     document.getElementById('editCatId').value = cat.id;
     document.getElementById('editCatNameInput').value = cat.name;
-    
-    modal.style.display = 'flex';
+
+    const statusDiv = document.getElementById('catUpdateStatus');
+    if (statusDiv) statusDiv.innerText = '';
+
+    openServiceModal(modal);
 }
 
 // Form Submission
@@ -198,18 +219,21 @@ document.getElementById('editServiceForm')?.addEventListener('submit', async (e)
                 statusDiv.innerText = 'Service Synced Successfully!';
             }
             setTimeout(() => {
-                document.getElementById('editServiceModal').style.display = 'none';
+                closeServiceModal(document.getElementById('editServiceModal'));
+                submitBtn.innerText = 'Sync Changes';
+                submitBtn.disabled = false;
                 window.fetchAndRenderServices(); // Refresh list
             }, 1000);
         } else {
-            alert('Error: ' + result.message);
+            submitBtn.innerText = 'Sync Changes';
+            submitBtn.disabled = false;
+            alert('Error: ' + (result.error || result.message || 'Unknown error'));
         }
     } catch (error) {
         console.error('Update failed:', error);
-        alert('An unexpected error occurred.');
-    } finally {
         submitBtn.innerText = 'Sync Changes';
         submitBtn.disabled = false;
+        alert('An unexpected error occurred.');
     }
 });
 
@@ -232,39 +256,63 @@ document.getElementById('editCategoryForm')?.addEventListener('submit', async (e
                 statusDiv.innerText = 'Tab Renamed Successfully!';
             }
             setTimeout(() => {
-                document.getElementById('editCategoryModal').style.display = 'none';
+                closeServiceModal(document.getElementById('editCategoryModal'));
+                submitBtn.innerText = 'Update Tab Button';
+                submitBtn.disabled = false;
                 window.fetchAndRenderServices(); 
             }, 1000);
         } else {
-            alert('Error: ' + result.message);
+            submitBtn.innerText = 'Update Tab Button';
+            submitBtn.disabled = false;
+            alert('Error: ' + (result.error || result.message || 'Unknown error'));
         }
     } catch (error) {
         console.error('Category failed:', error);
-        alert('An unexpected error occurred.');
-    } finally {
         submitBtn.innerText = 'Update Tab Button';
         submitBtn.disabled = false;
+        alert('An unexpected error occurred.');
     }
 });
 
 // Modal Toggles (Close)
-document.getElementById('closeEditModal')?.addEventListener('click', () => document.getElementById('editServiceModal').style.display = 'none');
-document.getElementById('closeCatModal')?.addEventListener('click', () => document.getElementById('editCategoryModal').style.display = 'none');
-document.getElementById('closeAddCatModal')?.addEventListener('click', () => document.getElementById('addCategoryModal').style.display = 'none');
-document.getElementById('closeAddSvcModal')?.addEventListener('click', () => document.getElementById('addServiceModal').style.display = 'none');
+document.getElementById('closeEditModal')?.addEventListener('click', () => closeServiceModal(document.getElementById('editServiceModal')));
+document.getElementById('closeCatModal')?.addEventListener('click', () => closeServiceModal(document.getElementById('editCategoryModal')));
+document.getElementById('closeAddCatModal')?.addEventListener('click', () => closeServiceModal(document.getElementById('addCategoryModal')));
+document.getElementById('closeAddSvcModal')?.addEventListener('click', () => closeServiceModal(document.getElementById('addServiceModal')));
 
 // Modal Toggles (Open)
 document.getElementById('addNewSectionBtn')?.addEventListener('click', () => {
-    document.getElementById('addCategoryModal').style.display = 'flex';
+    const statusDiv = document.getElementById('catAddStatus');
+    if (statusDiv) statusDiv.innerText = '';
+    openServiceModal(document.getElementById('addCategoryModal'));
 });
 
 function openAddServiceModal(categoryId) {
     const modal = document.getElementById('addServiceModal');
     if (!modal) return;
-    
+
+    const statusDiv = document.getElementById('svcAddStatus');
+    if (statusDiv) statusDiv.innerText = '';
     document.getElementById('addSvcCatId').value = categoryId;
-    modal.style.display = 'flex';
+    openServiceModal(modal);
 }
+
+// Backdrop click & Escape key close for all 4 service modals
+const serviceModalIds = ['editServiceModal', 'editCategoryModal', 'addCategoryModal', 'addServiceModal'];
+window.addEventListener('click', (e) => {
+    serviceModalIds.forEach(id => {
+        const m = document.getElementById(id);
+        if (m && e.target === m) closeServiceModal(m);
+    });
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        serviceModalIds.forEach(id => {
+            const m = document.getElementById(id);
+            if (m && m.style.display === 'flex') closeServiceModal(m);
+        });
+    }
+});
 
 // Handle Add Service Submission
 document.getElementById('addServiceForm')?.addEventListener('submit', async (e) => {
@@ -285,19 +333,22 @@ document.getElementById('addServiceForm')?.addEventListener('submit', async (e) 
                 statusDiv.innerText = 'Service Successfully Deployed!';
             }
             setTimeout(() => {
-                document.getElementById('addServiceModal').style.display = 'none';
+                closeServiceModal(document.getElementById('addServiceModal'));
                 e.target.reset();
+                submitBtn.innerText = 'Deploy Service';
+                submitBtn.disabled = false;
                 window.fetchAndRenderServices(); 
             }, 1000);
         } else {
+            submitBtn.innerText = 'Deploy Service';
+            submitBtn.disabled = false;
             alert('Error: ' + (result.error || result.message || 'Unknown error'));
         }
     } catch (error) {
         console.error('Add Service failed:', error);
-        alert('An unexpected error occurred.');
-    } finally {
         submitBtn.innerText = 'Deploy Service';
         submitBtn.disabled = false;
+        alert('An unexpected error occurred.');
     }
 });
 
@@ -338,26 +389,32 @@ document.getElementById('addCategoryForm')?.addEventListener('submit', async (e)
                 statusDiv.innerText = 'New Pillar Established!';
             }
             setTimeout(() => {
-                document.getElementById('addCategoryModal').style.display = 'none';
+                closeServiceModal(document.getElementById('addCategoryModal'));
                 e.target.reset();
+                submitBtn.innerText = 'Establish New Pillar';
+                submitBtn.disabled = false;
                 window.fetchAndRenderServices(); 
             }, 1000);
         } else {
-            alert('Error: ' + result.message);
+            submitBtn.innerText = 'Establish New Pillar';
+            submitBtn.disabled = false;
+            alert('Error: ' + (result.error || result.message || 'Unknown error'));
         }
     } catch (error) {
         console.error('Add Category failed:', error);
-        alert('An unexpected error occurred.');
-    } finally {
         submitBtn.innerText = 'Establish New Pillar';
         submitBtn.disabled = false;
+        alert('An unexpected error occurred.');
     }
 });
 
 /**
  * Page Initialization Orchestrator
  */
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    const isAuthorized = window.algraphyAuthReady ? await window.algraphyAuthReady : Boolean(window.algraphyIsEmployee);
+    if (!isAuthorized) return;
+
     // 1. Initial Data Pull from API
     window.fetchAndRenderServices();
 

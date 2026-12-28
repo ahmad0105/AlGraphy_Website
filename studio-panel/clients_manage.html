@@ -18,9 +18,9 @@
     <link rel="stylesheet" href="../css/libs/fontawesome/css/all.min.css">
 
     <!-- Local Stylesheets -->
-    <link rel="stylesheet" href="css/dashboard.css?v=4">
-    <link rel="stylesheet" href="css/clients_manage.css?v=4">
-    <link rel="stylesheet" href="../css/cursor.css?v=4">
+    <link rel="stylesheet" href="css/dashboard.css?v=6">
+    <link rel="stylesheet" href="css/clients_manage.css?v=6">
+    <link rel="stylesheet" href="../css/cursor.css?v=6">
 </head>
 
 
@@ -33,29 +33,31 @@
 
         <!-- Pure Management Workspace -->
         <section class="content">
-            <div class="workspace-header premium-indicator">
-                <div class="header-titles">
-                    <h1>Clients</h1>
-                    <p>Manage your studio's client base</p>
+            <div class="manage-container">
+                <div class="workspace-header premium-indicator">
+                    <div class="header-titles">
+                        <h1>Clients</h1>
+                        <p>Manage your studio's client base</p>
+                    </div>
+
+                    <div class="header-actions-wrapper">
+                        <button class="add-svc-btn" id="addNewClientBtn">
+                            <i class="fa fa-plus-circle"></i> ADD CLIENT
+                        </button>
+                    </div>
                 </div>
 
-                <div class="header-actions-wrapper">
-                    <button class="add-svc-btn" id="addNewClientBtn">
-                        <i class="fa fa-plus-circle"></i> ADD CLIENT
-                    </button>
+                <div id="clients-admin-workspace" class="admin-grid-layout">
+                    <!-- Clients injected by JS -->
                 </div>
-            </div>
-
-            <div id="clients-admin-workspace" class="admin-grid-layout">
-                <!-- Clients injected by JS -->
             </div>
         </section>
 
         <!-- Client Modal (Edit) -->
         <div id="editClientModal" class="modal-overlay">
             <div class="modal-content">
-                <button class="close-modal" id="closeClientModal">&times;</button>
-                <h3 style="margin-bottom:20px;">Edit Client Details</h3>
+                <button class="close-modal" id="closeClientModal" type="button" aria-label="Close modal">&times;</button>
+                <h2 class="modal-title">Edit Client Details</h2>
                 <form id="editClientForm">
                     <input type="hidden" name="id" id="editClientId">
                     <div class="form-group">
@@ -64,7 +66,7 @@
                     </div>
                     <div class="form-group">
                         <label>Contact Email</label>
-                        <input type="email" name="contact_email" id="editClientEmailInput">
+                        <input type="email" name="contact_email" id="editClientEmailInput" required>
                     </div>
                     <button type="submit" class="save-btn">SAVE CHANGES</button>
                     <div id="clientUpdateStatus" style="margin-top: 15px; text-align: center; color: var(--primary);">
@@ -76,8 +78,8 @@
         <!-- Add Client Modal -->
         <div id="addClientModal" class="modal-overlay">
             <div class="modal-content">
-                <button class="close-modal" id="closeAddClientModal">&times;</button>
-                <h3 style="margin-bottom:20px;">Register New Client</h3>
+                <button class="close-modal" id="closeAddClientModal" type="button" aria-label="Close modal">&times;</button>
+                <h2 class="modal-title">Register New Client</h2>
                 <form id="addClientForm">
                     <div class="form-group">
                         <label>Company Name</label>
@@ -98,13 +100,13 @@
     </main>
 
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <script defer src="../js/config.js"></script>
-    <script defer src="../js/utils.js"></script>
-    <script defer src="../js/ui-classes.js"></script>
-    <script defer src="../js/api-service.js"></script>
-    <script defer src="js/clients_manage.js"></script>
-    <script defer src="js/sidebar-loader.js?v=4"></script>
-    <script defer src="../js/cursor-loader.js"></script>
+    <script defer src="../js/config.js?v=6"></script>
+    <script defer src="../js/utils.js?v=6"></script>
+    <script defer src="../js/ui-classes.js?v=6"></script>
+    <script defer src="../js/api-service.js?v=6"></script>
+    <script defer src="js/sidebar-loader.js?v=6"></script>
+    <script defer src="js/clients_manage.js?v=6"></script>
+    <script defer src="../js/cursor-loader.js?v=6"></script>
 </body>
 
 </html>

@@ -58,6 +58,7 @@ class ClientAuthController extends BaseController
 
         if ($user && password_verify($password, $user['password_hash'])) {
             session_regenerate_id(true);
+            unset($_SESSION['user_id'], $_SESSION['user_name']);
             $_SESSION['client_id'] = $user['id'];
             $_SESSION['client_name'] = $user['full_name'];
             
@@ -79,16 +80,18 @@ class ClientAuthController extends BaseController
      */
     public function signup(): void 
     {
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            $this->sendJson(["status" => "error", "message" => "Method not allowed. Use POST."], 405);
-        }
+        $this->requirePostMethod();
+        $this->verifySameOrigin();
 
-        $fullName = htmlspecialchars(trim($_POST['full_name'] ?? ''));
+        $fullName = trim((string)($_POST['full_name'] ?? ''));
         $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
-        $password = $_POST['password'] ?? '';
+        $password = (string)($_POST['password'] ?? '');
 
-        if (empty($fullName) || !$email || empty($password)) {
-            $this->sendJson(["status" => "error", "message" => "All fields are required."], 400);
+        if ($fullName === '' || !$email || $password === '') {
+            $this->errorResponse("All fields are required.", 400);
+        }
+        if (strlen($password) < 8) {
+            $this->errorResponse("Password must be at least 8 characters.", 400);
         }
 
         // Check for duplicate emails
@@ -147,33 +150,36 @@ class ClientAuthController extends BaseController
      */
     public function updateProfile(): void 
     {
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            $this->sendJson(["status" => "error", "message" => "Method not allowed. Use POST."], 405);
-        }
+        $this->requirePostMethod();
+        $this->verifySameOrigin();
 
         if (!isset($_SESSION['client_id'])) {
-            $this->sendJson(["status" => "error", "message" => "Unauthorized."], 401);
+            $this->errorResponse("Unauthorized.", 401);
         }
 
         $clientId = $_SESSION['client_id'];
-        $fullName = htmlspecialchars(trim($_POST['full_name'] ?? ''));
+        $fullName = trim((string)($_POST['full_name'] ?? ''));
         $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
-        $newPassword = trim($_POST['password'] ?? '');
+        $newPassword = (string)($_POST['password'] ?? '');
 
-        if (empty($fullName)) {
-            $this->sendJson(["status" => "error", "message" => "Full name is required."], 400);
+        if ($fullName === '') {
+            $this->errorResponse("Full name is required.", 400);
         }
 
         if (!$email) {
-            $this->sendJson(["status" => "error", "message" => "Please provide a valid email address."], 400);
+            $this->errorResponse("Please provide a valid email address.", 400);
+        }
+
+        if ($newPassword !== '' && strlen($newPassword) < 8) {
+            $this->errorResponse("Password must be at least 8 characters.", 400);
         }
 
         // Secure File Upload Handling (MIME + max 5MB size check)
         $profilePicPath = null;
-        if (isset($_FILES['profile_image']) && $_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
+        if ($this->hasUploadedFile('profile_image')) {
             $validationError = $this->validateImageUpload($_FILES['profile_image'], 5);
             if ($validationError !== null) {
-                $this->sendJson(["status" => "error", "message" => $validationError], 400);
+                $this->errorResponse($validationError, 400);
             }
 
             $tmpPath = $_FILES['profile_image']['tmp_name'];
@@ -190,7 +196,7 @@ class ClientAuthController extends BaseController
             if (getenv('VERCEL') === '1') {
                 $cloudUrl = $this->uploadToCloudinary($tmpPath, 'client_profiles');
                 if (!$cloudUrl) {
-                    $this->sendJson(["status" => "error", "message" => "Failed to upload image."], 500);
+                    $this->errorResponse("Failed to upload image.", 500);
                 }
                 $profilePicPath = $cloudUrl;
             } else {
@@ -201,18 +207,31 @@ class ClientAuthController extends BaseController
                 $localPath = $uploadDir . $fileName;
                 if (move_uploaded_file($tmpPath, $localPath)) {
                     $cloudUrl = $this->uploadToCloudinary($localPath, 'client_profiles');
-                    $profilePicPath = $cloudUrl ?: ('uploads/' . $fileName);
+                    if ($cloudUrl) {
+                        $profilePicPath = $cloudUrl;
+                        @unlink($localPath);
+                    } else {
+                        $profilePicPath = 'uploads/' . $fileName;
+                    }
                 } else {
-                    $this->sendJson(["status" => "error", "message" => "Failed to save image."], 500);
+                    $this->errorResponse("Failed to save image.", 500);
                 }
             }
         }
 
         try {
+            $pdo = $this->database->connect();
+
+            $dupStmt = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id <> ?");
+            $dupStmt->execute([$email, $clientId]);
+            if ($dupStmt->fetch()) {
+                $this->errorResponse("Email is already registered.", 409);
+            }
+
             $query = "UPDATE users SET full_name = ?, email = ?";
             $params = [$fullName, $email];
 
-            if (!empty($newPassword)) {
+            if ($newPassword !== '') {
                 $query .= ", password_hash = ?";
                 $params[] = password_hash($newPassword, PASSWORD_DEFAULT);
             }
@@ -225,7 +244,7 @@ class ClientAuthController extends BaseController
             $query .= " WHERE id = ?";
             $params[] = $clientId;
 
-            $stmt = $this->database->connect()->prepare($query);
+            $stmt = $pdo->prepare($query);
             $stmt->execute($params);
 
             $_SESSION['client_name'] = $fullName;
@@ -242,7 +261,8 @@ class ClientAuthController extends BaseController
             ], 200);
 
         } catch (\PDOException $e) {
-            $this->sendJson(["status" => "error", "message" => "Database error or email maybe in use."], 500);
+            error_log("ClientAuthController::updateProfile error: " . $e->getMessage());
+            $this->errorResponse("Database error.", 500);
         }
     }
 

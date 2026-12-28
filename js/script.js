@@ -226,6 +226,7 @@ const menuOverlay = document.querySelector(".menu-overlay");
 const menuLinks = document.querySelectorAll(".menu-links a");
 let isMenuOpen = false;
 let toggleMenu = null;
+let previousMenuFocus = null;
 
 /**
  * Toggle the full-screen menu overlay on hamburger icon click.
@@ -235,6 +236,9 @@ let toggleMenu = null;
 if (menuIcon && menuOverlay) {
     toggleMenu = (open) => {
         isMenuOpen = open;
+        if (isMenuOpen) {
+            previousMenuFocus = document.activeElement;
+        }
         menuIcon.classList.toggle("menu-active", isMenuOpen);
         menuIcon.setAttribute("aria-expanded", String(isMenuOpen));
         menuOverlay.setAttribute("aria-hidden", String(!isMenuOpen));
@@ -258,8 +262,13 @@ if (menuIcon && menuOverlay) {
                 gsap.fromTo(".menu-auth-group", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, delay: 0.16, overwrite: "auto" });
             }
             lenis.stop();
+            menuLinks[0]?.focus();
         } else {
             lenis.start();
+            if (previousMenuFocus && typeof previousMenuFocus.focus === 'function') {
+                previousMenuFocus.focus();
+            }
+            previousMenuFocus = null;
         }
     };
 
@@ -332,7 +341,12 @@ function playInitialAnimations() {
  */
 function initHeroAutoplay() {
     const heroVideo = document.getElementById('mainHeroVideo');
-    if (!heroVideo || prefersReducedMotion) return;
+    if (!heroVideo) return;
+    if (prefersReducedMotion) {
+        heroVideo.pause();
+        heroVideo.removeAttribute('autoplay');
+        return;
+    }
 
     heroVideo.muted = true;
     heroVideo.defaultMuted = true;
@@ -451,6 +465,7 @@ const watchBtn = document.querySelector(".cta-button");
 const videoModal = document.querySelector(".video-modal");
 const showreelVideo = document.querySelector(".showreel-video");
 let toggleVideoModal = null;
+let previousVideoFocus = null;
 
 /**
  * toggleVideo() — Open or close the video modal.
@@ -458,6 +473,7 @@ let toggleVideoModal = null;
 if (watchBtn && videoModal && showreelVideo) {
     const toggleVideo = (open) => {
         if (open) {
+            previousVideoFocus = document.activeElement;
             videoModal.classList.add("active");
             lenis.stop();
             showreelVideo.play().catch(() => {});
@@ -472,12 +488,17 @@ if (watchBtn && videoModal && showreelVideo) {
                 );
                 gsap.fromTo(videoModal, { opacity: 0 }, { opacity: 1, duration: 0.4 });
             }
+            document.querySelector(".close-video")?.focus();
         } else {
             const finishClose = () => {
                 videoModal.classList.remove("active");
                 showreelVideo.pause();
                 showreelVideo.currentTime = 0;
                 lenis.start();
+                if (previousVideoFocus && typeof previousVideoFocus.focus === 'function') {
+                    previousVideoFocus.focus();
+                }
+                previousVideoFocus = null;
             };
 
             if (prefersReducedMotion) {
@@ -507,25 +528,15 @@ const servicesSection = document.querySelector(".services-section");
 const tabBtns = document.querySelectorAll(".tab-btn");
 const serviceGrids = document.querySelectorAll(".services-grid");
 
-// Trigger entrance animation when scrolling to the services section, and exit when leaving
+// Trigger fire-once entrance animation when scrolling to the services section
 if (servicesSection && !prefersReducedMotion) {
-    observeElementToggle(servicesSection,
-        // onEnter
+    observeElement(servicesSection,
         () => {
             const activeGrid = document.querySelector(".services-grid:not(.hidden)");
             if (activeGrid) {
                 gsap.fromTo(activeGrid.querySelectorAll(".service-card"),
                     { y: 50, opacity: 0 },
                     { y: 0, opacity: 1, duration: 0.8, stagger: 0.15, ease: "power3.out", overwrite: "auto" }
-                );
-            }
-        },
-        // onExit
-        () => {
-            const activeGrid = document.querySelector(".services-grid:not(.hidden)");
-            if (activeGrid) {
-                gsap.to(activeGrid.querySelectorAll(".service-card"),
-                    { y: 50, opacity: 0, duration: 0.5, stagger: 0.1, ease: "power2.in", overwrite: "auto" }
                 );
             }
         },
@@ -545,19 +556,19 @@ tabBtns.forEach(btn => {
         btn.setAttribute("aria-selected", "true");
 
         const targetTab = btn.getAttribute("data-tab");
+        const allCards = document.querySelectorAll(".services-grid .service-card");
+        gsap.killTweensOf(allCards);
 
         serviceGrids.forEach(grid => {
             if (grid.id === `tab-${targetTab}`) {
                 grid.classList.remove("hidden");
-                setTimeout(() => {
-                    grid.classList.add("active");
-                    if (!prefersReducedMotion) {
-                        gsap.fromTo(grid.querySelectorAll(".service-card"),
-                            { y: 50, opacity: 0 },
-                            { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: "power2.out" }
-                        );
-                    }
-                }, 10);
+                grid.classList.add("active");
+                if (!prefersReducedMotion) {
+                    gsap.fromTo(grid.querySelectorAll(".service-card"),
+                        { y: 50, opacity: 0 },
+                        { y: 0, opacity: 1, duration: 0.5, stagger: 0.1, ease: "power2.out", overwrite: "auto" }
+                    );
+                }
             } else {
                 grid.classList.add("hidden");
                 grid.classList.remove("active");
@@ -573,6 +584,11 @@ serviceCards.forEach((card) => {
     const cardBg = card.querySelector(".card-image-bg");
 
     if (cardBg && !prefersReducedMotion) {
+        const bgXTo = gsap.quickTo(cardBg, "x", { duration: 0.5, ease: "power2.out" });
+        const bgYTo = gsap.quickTo(cardBg, "y", { duration: 0.5, ease: "power2.out" });
+        const cardXTo = gsap.quickTo(card, "x", { duration: 0.3, ease: "power2.out" });
+        const cardYTo = gsap.quickTo(card, "y", { duration: 0.3, ease: "power2.out" });
+
         // Mouse move: parallax background + magnetic card movement
         card.addEventListener("mousemove", (e) => {
             const rect = card.getBoundingClientRect();
@@ -580,29 +596,28 @@ serviceCards.forEach((card) => {
             const y = e.clientY - rect.top - rect.height / 2;
 
             // Background parallax (opposite direction)
-            gsap.to(cardBg, {
-                x: -x * 0.1,
-                y: -y * 0.1,
-                duration: 0.5,
-                ease: "power2.out"
-            });
+            bgXTo(-x * 0.1);
+            bgYTo(-y * 0.1);
 
             // Card magnetic attraction
-            gsap.to(card, {
-                x: x * 0.2,
-                y: y * 0.2,
-                duration: 0.3,
-                ease: "power2.out"
-            });
+            cardXTo(x * 0.2);
+            cardYTo(y * 0.2);
         });
 
-        // Mouse enter: show background with zoom
+        // Mouse enter: show background with zoom + subtle card scale
         card.addEventListener("mouseenter", () => {
             gsap.to(cardBg, {
                 opacity: 1,
                 scale: 1.1,
                 duration: 0.5,
-                ease: "power2.out"
+                ease: "power2.out",
+                overwrite: "auto"
+            });
+            gsap.to(card, {
+                scale: 1.03,
+                duration: 0.3,
+                ease: "power2.out",
+                overwrite: "auto"
             });
         });
 
@@ -615,15 +630,18 @@ serviceCards.forEach((card) => {
                 x: 0,
                 y: 0,
                 duration: 0.5,
-                ease: "power2.out"
+                ease: "power2.out",
+                overwrite: "auto"
             });
 
-            // Reset card position with elastic bounce
+            // Reset card position and scale with elastic bounce
             gsap.to(card, {
                 x: 0,
                 y: 0,
+                scale: 1,
                 duration: 0.8,
-                ease: "elastic.out(1, 0.3)"
+                ease: "elastic.out(1, 0.3)",
+                overwrite: "auto"
             });
         });
     }
@@ -818,17 +836,21 @@ const magWrap = document.querySelector(".magnetic-wrap");
 const magBtn = document.querySelector(".magnetic-btn");
 
 if (magWrap && magBtn && !prefersReducedMotion) {
+    const magXTo = gsap.quickTo(magBtn, "x", { duration: 0.3, ease: "power2.out" });
+    const magYTo = gsap.quickTo(magBtn, "y", { duration: 0.3, ease: "power2.out" });
+
     // Mouse move: button follows cursor
     magWrap.addEventListener("mousemove", (e) => {
         const rect = magWrap.getBoundingClientRect();
         const x = e.clientX - rect.left - rect.width / 2;
         const y = e.clientY - rect.top - rect.height / 2;
-        gsap.to(magBtn, { x: x * 0.4, y: y * 0.4, duration: 0.3, ease: "power2.out" });
+        magXTo(x * 0.4);
+        magYTo(y * 0.4);
     });
 
     // Mouse leave: snap back to center with bounce
     magWrap.addEventListener("mouseleave", () => {
-        gsap.to(magBtn, { x: 0, y: 0, duration: 0.8, ease: "elastic.out(1, 0.3)" });
+        gsap.to(magBtn, { x: 0, y: 0, duration: 0.8, ease: "elastic.out(1, 0.3)", overwrite: "auto" });
     });
 }
 
@@ -942,6 +964,7 @@ const openProjectModal = (projectId) => {
     }
 
     // Show Modal
+    previousProjectFocus = document.activeElement;
     projectContainer.setAttribute("data-lenis-prevent", "true");
     projectModal.classList.add("active");
     lenis.stop();
@@ -960,23 +983,37 @@ const openProjectModal = (projectId) => {
             { opacity: 1, y: 0, duration: 0.4, delay: 0.3 }
         );
     }
+    closeProjectBtn?.focus();
 };
 
 /**
  * Close Project Modal
  */
+let previousProjectFocus = null;
+
 const closeProjectModalFunc = (callback) => {
-    gsap.to(projectContainer, {
-        scaleY: 0,
-        opacity: 0,
-        duration: 0.4,
-        ease: "power2.in",
-        onComplete: () => {
-            projectModal.classList.remove("active");
-            lenis.start();
-            if (callback && typeof callback === 'function') callback();
+    const finishClose = () => {
+        projectModal.classList.remove("active");
+        lenis.start();
+        if (!callback && previousProjectFocus && typeof previousProjectFocus.focus === 'function') {
+            previousProjectFocus.focus();
         }
-    });
+        previousProjectFocus = null;
+        if (callback && typeof callback === 'function') callback();
+    };
+
+    if (prefersReducedMotion) {
+        gsap.set(projectContainer, { scaleY: 0, opacity: 0 });
+        finishClose();
+    } else {
+        gsap.to(projectContainer, {
+            scaleY: 0,
+            opacity: 0,
+            duration: 0.4,
+            ease: "power2.in",
+            onComplete: finishClose
+        });
+    }
 };
 
 // Event Listeners for Opening
@@ -1000,12 +1037,14 @@ if (projectOverlay) projectOverlay.addEventListener("click", () => closeProjectM
 const contactModal = document.querySelector(".contact-modal");
 const closeContact = document.querySelector(".close-contact");
 const contactContainer = document.querySelector(".contact-container");
+let previousContactFocus = null;
 
 /**
  * Contact Modal — Open/Close with cinematic vertical expansion.
  */
 window.openContactModal = () => {
     if (!contactModal) return;
+    previousContactFocus = document.activeElement;
     contactModal.classList.add("active");
     lenis.stop(); // Prevent scrolling while modal is open
 
@@ -1015,28 +1054,36 @@ window.openContactModal = () => {
         contactContainer.scrollTop = 0;
     }
 
-    // Container: vertical expansion reveal
-    gsap.fromTo(contactContainer,
-        { scaleY: 0, opacity: 0 },
-        {
-            scaleY: 1,
-            opacity: 1,
-            duration: 0.6,
-            ease: "power2.out"
-        }
-    );
+    if (prefersReducedMotion) {
+        gsap.set(contactContainer, { scaleY: 1, opacity: 1 });
+        gsap.set(".contact-form > *, .contact-container h2", { y: 0, opacity: 1 });
+    } else {
+        // Container: vertical expansion reveal
+        gsap.fromTo(contactContainer,
+            { scaleY: 0, opacity: 0 },
+            {
+                scaleY: 1,
+                opacity: 1,
+                duration: 0.6,
+                ease: "power2.out"
+            }
+        );
 
-    // Form content: staggered fade-in
-    gsap.fromTo(".contact-form > *, .contact-container h2",
-        { y: 20, opacity: 0 },
-        {
-            y: 0,
-            opacity: 1,
-            duration: 0.4,
-            stagger: 0.1,
-            delay: 0.3
-        }
-    );
+        // Form content: staggered fade-in
+        gsap.fromTo(".contact-form > *, .contact-container h2",
+            { y: 20, opacity: 0 },
+            {
+                y: 0,
+                opacity: 1,
+                duration: 0.4,
+                stagger: 0.1,
+                delay: 0.3
+            }
+        );
+    }
+
+    const firstField = contactModal.querySelector('input, button');
+    firstField?.focus();
 };
 
 const closeContactModal = () => {
@@ -1045,6 +1092,10 @@ const closeContactModal = () => {
         contactModal.classList.remove("active");
         contactContainer.removeAttribute("data-lenis-prevent");
         lenis.start();
+        if (previousContactFocus && typeof previousContactFocus.focus === 'function') {
+            previousContactFocus.focus();
+        }
+        previousContactFocus = null;
     };
     if (prefersReducedMotion) {
         gsap.set(contactContainer, { scaleY: 0, opacity: 0 });
@@ -1079,10 +1130,8 @@ if (contactModal) {
 document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     const alertModal = document.getElementById('customAlert');
-    const alertOverlay = document.getElementById('customAlertOverlay');
     if (alertModal && alertModal.classList.contains('active')) {
-        alertModal.classList.remove('active');
-        alertOverlay?.classList.remove('active');
+        closeCustomAlert();
         return;
     }
     if (contactModal && contactModal.classList.contains('active')) {
@@ -1118,6 +1167,17 @@ contactTriggers.forEach(btn => {
 const ALERT_ICON_ERROR = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
 const ALERT_ICON_SUCCESS = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
 
+let previousAlertFocus = null;
+
+function closeCustomAlert() {
+    document.getElementById('customAlert')?.classList.remove('active');
+    document.getElementById('customAlertOverlay')?.classList.remove('active');
+    if (previousAlertFocus && typeof previousAlertFocus.focus === 'function') {
+        previousAlertFocus.focus();
+    }
+    previousAlertFocus = null;
+}
+
 window.showAlert = (title, message, isError = false) => {
     const alertModal = document.getElementById('customAlert');
     const alertOverlay = document.getElementById('customAlertOverlay');
@@ -1126,6 +1186,8 @@ window.showAlert = (title, message, isError = false) => {
     const alertIcon = alertModal?.querySelector('.alert-icon');
 
     if (!alertModal) return;
+
+    previousAlertFocus = document.activeElement;
 
     if (alertTitle) alertTitle.innerText = title;
     if (alertMsg) alertMsg.innerText = message;
@@ -1137,12 +1199,11 @@ window.showAlert = (title, message, isError = false) => {
 
     alertModal.classList.add('active');
     alertOverlay?.classList.add('active');
+    document.getElementById('closeAlertBtn')?.focus();
 };
 
-document.getElementById('closeAlertBtn')?.addEventListener('click', () => {
-    document.getElementById('customAlert')?.classList.remove('active');
-    document.getElementById('customAlertOverlay')?.classList.remove('active');
-});
+document.getElementById('closeAlertBtn')?.addEventListener('click', closeCustomAlert);
+document.getElementById('customAlertOverlay')?.addEventListener('click', closeCustomAlert);
 
 // Contact Form Submission Handler (Lead Generation)
 const contactForm = document.querySelector('.contact-form');
@@ -1153,10 +1214,10 @@ if (contactForm) {
         const phone = document.getElementById('phone').value.trim();
         const email = document.getElementById('email').value.trim();
 
-        // 1. Phone Validation (Numbers and + only)
-        const phoneRegex = /^[0-9+]+$/;
+        // 1. Phone Validation (digits, +, spaces, hyphens, parentheses)
+        const phoneRegex = /^[0-9+\-\s()]{6,25}$/;
         if (!phoneRegex.test(phone)) {
-            window.showAlert('Invalid Phone', 'Please use only digits and the "+" symbol for your phone number.', true);
+            window.showAlert('Invalid Phone', 'Please enter a valid phone number (6-25 characters using digits, +, spaces, hyphens, or parentheses).', true);
             return;
         }
 

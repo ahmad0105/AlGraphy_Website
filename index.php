@@ -317,7 +317,7 @@ function safeHref(string $url): string {
     if ($url === '' || $url === '#') {
         return '#';
     }
-    if (preg_match('#^(https?://|mailto:|tel:|/|\#)#i', $url)) {
+    if (preg_match('#^(https?://|mailto:|tel:|/(?!/)|\#)#i', $url)) {
         return $url;
     }
     return '#';
@@ -382,11 +382,12 @@ function formatHeroTitle($text): string
     <meta property="og:description" content="Strategic design studio crafting bold brands, web platforms, and digital experiences.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://al-graphy-website-two.vercel.app/">
+    <meta property="og:image" content="https://al-graphy-website-two.vercel.app/Assets/image/Logo_algraphy-White.png">
     <meta property="og:site_name" content="AlGraphy Studio">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <?php $assetVer = htmlspecialchars(substr((string)(getenv('VERCEL_GIT_COMMIT_SHA') ?: '20261223'), 0, 8), ENT_QUOTES, 'UTF-8'); ?>
     <link rel="stylesheet" href="css/style.css?v=<?php echo $assetVer; ?>">
     <link rel="stylesheet" href="css/cursor.css?v=<?php echo $assetVer; ?>">

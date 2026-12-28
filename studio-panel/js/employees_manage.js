@@ -47,6 +47,8 @@ class EmployeeManager extends BaseManager {
 
         // Add Button Trigger
         document.getElementById('addNewEmployeeBtn')?.addEventListener('click', () => {
+            const statusDiv = document.getElementById('empAddStatus');
+            if (statusDiv) statusDiv.innerText = '';
             this.openModal(this.addModal);
             // Default date setup
             const dateInput = document.getElementById('addEmpJoiningDate');
@@ -70,6 +72,10 @@ class EmployeeManager extends BaseManager {
 
     renderFiltered(filteredItems) {
         this.container.innerHTML = '';
+        if (!filteredItems || filteredItems.length === 0) {
+            this.container.innerHTML = '<div class="panel-empty-state">No matching team members found.</div>';
+            return;
+        }
         filteredItems.forEach(emp => this.container.appendChild(this.createEntityElement(emp)));
     }
 
@@ -77,11 +83,9 @@ class EmployeeManager extends BaseManager {
         const card = document.createElement('div');
         card.className = 'emp-admin-card';
         
-        let picPath = emp.profile_pic || '../Assets/image/default_avatar.png';
-        if (picPath && !picPath.startsWith('http') && !picPath.startsWith('../')) {
-            const baseUrl = CONFIG.API.BASE_URL.replace('/algraphybackend/public/api', '');
-            picPath = `${baseUrl}/algraphybackend/public/${picPath}`;
-        }
+        const picPath = (typeof Utils !== 'undefined' && typeof Utils.resolveAssetUrl === 'function')
+            ? Utils.resolveAssetUrl(emp.profile_pic, '../Assets/image/default_avatar.png')
+            : (emp.profile_pic || '../Assets/image/default_avatar.png');
 
         const hourlyRateStr = emp.hourly_rate ? `$${parseFloat(emp.hourly_rate).toFixed(2)}/hr` : 'N/A';
         const safePic = escapeEmpHtml(sanitizeCssUrl(picPath));
@@ -89,7 +93,9 @@ class EmployeeManager extends BaseManager {
         card.innerHTML = `
             <div class="emp-preview-tile" style="background-image: url('${safePic}'); background-size: cover; background-position: center;"></div>
             <div class="emp-info">
-                <span class="emp-role-tag">${escapeEmpHtml(emp.Role || 'Staff')}</span>
+                <div class="emp-card-top">
+                    <span class="emp-role-tag">${escapeEmpHtml(emp.Role || 'Staff')}</span>
+                </div>
                 <h3>${escapeEmpHtml(emp.Full_name)}</h3>
                 <p class="emp-details"><i class="fa fa-envelope"></i> ${escapeEmpHtml(emp.Email || 'No email')}</p>
                 <p class="emp-details"><i class="fa fa-dollar-sign"></i> ${escapeEmpHtml(hourlyRateStr)}</p>
@@ -110,6 +116,8 @@ class EmployeeManager extends BaseManager {
 
     fillForm(modal, emp) {
         if (modal === this.editModal) {
+            const statusDiv = document.getElementById('empUpdateStatus');
+            if (statusDiv) statusDiv.innerText = '';
             document.getElementById('editEmpId').value = emp.ID;
             document.getElementById('editEmpNameInput').value = emp.Full_name;
             document.getElementById('editEmpRoleInput').value = emp.Role || '';
@@ -134,7 +142,7 @@ class EmployeeManager extends BaseManager {
                 e.target.reset();
                 await this.load();
             } else {
-                statusDiv.innerText = res.message || "Sync Failed.";
+                if (statusDiv) statusDiv.innerText = res.message || res.error || "Sync Failed.";
             }
         } catch (err) {
             console.error(err);
@@ -148,19 +156,28 @@ class EmployeeManager extends BaseManager {
         e.preventDefault();
         const formData = new FormData(e.target);
         const submitBtn = e.target.querySelector('button[type="submit"]');
+        const statusDiv = document.getElementById('empUpdateStatus');
 
         try {
             submitBtn.innerText = 'Updating...';
             submitBtn.disabled = true;
+            if (statusDiv) statusDiv.innerText = '';
             const res = await APIService.updateEmployee(formData);
             if (res.status === 'success') {
                 this.closeModal(this.editModal);
                 await this.load();
             } else {
-                alert(res.message);
+                if (statusDiv) {
+                    statusDiv.style.color = '#ff4d4d';
+                    statusDiv.innerText = res.message || res.error || 'Update failed.';
+                }
             }
         } catch (err) {
             console.error(err);
+            if (statusDiv) {
+                statusDiv.style.color = '#ff4d4d';
+                statusDiv.innerText = 'Connection error while updating employee.';
+            }
         } finally {
             submitBtn.innerText = 'SAVE CHANGES';
             submitBtn.disabled = false;
@@ -169,6 +186,8 @@ class EmployeeManager extends BaseManager {
 }
 
 // Global Initialization
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    const isAuthorized = window.algraphyAuthReady ? await window.algraphyAuthReady : Boolean(window.algraphyIsEmployee);
+    if (!isAuthorized) return;
     window.employeeManager = new EmployeeManager();
 });

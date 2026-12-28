@@ -18,9 +18,9 @@
     <link rel="stylesheet" href="../css/libs/fontawesome/css/all.min.css">
 
     <!-- Local Stylesheets -->
-    <link rel="stylesheet" href="css/dashboard.css?v=4">
-    <link rel="stylesheet" href="css/inquiry_manage.css?v=4">
-    <link rel="stylesheet" href="../css/cursor.css?v=4">
+    <link rel="stylesheet" href="css/dashboard.css?v=6">
+    <link rel="stylesheet" href="css/inquiry_manage.css?v=6">
+    <link rel="stylesheet" href="../css/cursor.css?v=6">
 </head>
 
 <body>
@@ -32,36 +32,38 @@
 
         <!-- Pure Management Workspace -->
         <section class="content">
-            <div class="workspace-header premium-indicator">
-                <div class="header-titles">
-                    <h1>Potential Client Inquiries</h1>
-                    <p>Track and manage incoming leads from the contact form</p>
-                </div>
+            <div class="manage-container">
+                <div class="workspace-header premium-indicator">
+                    <div class="header-titles">
+                        <h1>Potential Client Inquiries</h1>
+                        <p>Track and manage incoming leads from the contact form</p>
+                    </div>
 
-                <div class="header-actions-wrapper">
-                    <div class="settings-card-inline">
-                        <div class="inline-input-group">
-                            <i class="fa fa-search" style="margin-left: 15px; color: var(--text-muted);"></i>
-                            <input type="text" id="leadSearchInput" placeholder="Filter by name or status...">
+                    <div class="header-actions-wrapper">
+                        <div class="settings-card-inline">
+                            <div class="inline-input-group">
+                                <i class="fa fa-search" style="margin-left: 15px; color: var(--text-muted);"></i>
+                                <input type="text" id="leadSearchInput" placeholder="Filter by name or status...">
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <div id="leads-admin-workspace" class="admin-grid-layout">
-                <!-- Leads injected by JS -->
+                <div id="leads-admin-workspace" class="admin-grid-layout">
+                    <!-- Leads injected by JS -->
+                </div>
             </div>
         </section>
     </main>
 
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <script defer src="../js/config.js"></script>
-    <script defer src="../js/utils.js"></script>
-    <script defer src="../js/ui-classes.js"></script>
-    <script defer src="../js/api-service.js"></script>
-    <script defer src="js/inquiry_manage.js"></script>
-    <script defer src="js/sidebar-loader.js?v=4"></script>
-    <script defer src="../js/cursor-loader.js"></script>
+    <script defer src="../js/config.js?v=6"></script>
+    <script defer src="../js/utils.js?v=6"></script>
+    <script defer src="../js/ui-classes.js?v=6"></script>
+    <script defer src="../js/api-service.js?v=6"></script>
+    <script defer src="js/sidebar-loader.js?v=6"></script>
+    <script defer src="js/inquiry_manage.js?v=6"></script>
+    <script defer src="../js/cursor-loader.js?v=6"></script>
 </body>
 
 </html>

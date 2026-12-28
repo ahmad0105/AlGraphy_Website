@@ -95,43 +95,47 @@ class AuthHandler {
      */
     async handleLogin(e) {
         e.preventDefault();
-        const email = document.getElementById("loginEmail").value;
+        const email = document.getElementById("loginEmail").value.trim();
         const password = document.getElementById("loginPassword").value;
         const msgElement = document.getElementById("loginMsg");
         const submitBtn = this.loginForm.querySelector(".submit-btn");
 
-        // Visual feedback
+        // Visual feedback & double-submit guard
         const originalBtnText = submitBtn.value;
+        submitBtn.disabled = true;
         submitBtn.value = "CONNECTING...";
 
-        const formData = new FormData();
-        formData.append('email', email);
-        formData.append('password', password);
+        try {
+            const formData = new FormData();
+            formData.append('email', email);
+            formData.append('password', password);
 
-        // ATTEMPT 1: Internal Employee Portal
-        let data = await APIService.login(formData);
+            // ATTEMPT 1: Internal Employee Portal
+            let data = await APIService.login(formData);
 
-        // ATTEMPT 2: Fallback to Client Portal if ATTEMPT 1 fails
-        if (data.status !== 'success') {
-            const clientData = await APIService.clientLogin(formData);
-            if (clientData.status === 'success') {
-                data = clientData;
-                data.isClient = true;
+            // ATTEMPT 2: Fallback to Client Portal if ATTEMPT 1 fails
+            if (data.status !== 'success') {
+                const clientData = await APIService.clientLogin(formData);
+                if (clientData.status === 'success') {
+                    data = clientData;
+                    data.isClient = true;
+                }
             }
+
+            // Display outcome message
+            this.displayStatus(msgElement, data);
+
+            if (data.status === 'success') {
+                // Mark non-sensitive login hint flag so homepage can check session without 401s for guests
+                try { localStorage.setItem('algraphy_logged_in', '1'); } catch (_) {}
+                // Determine dynamic redirection target (employees -> studio-panel/, clients -> studio-panel/profile)
+                const targetPage = data.isClient ? "studio-panel/profile" : "studio-panel/";
+                setTimeout(() => window.location.href = targetPage, 1000);
+            }
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.value = originalBtnText;
         }
-
-        // Display outcome message
-        this.displayStatus(msgElement, data);
-
-        if (data.status === 'success') {
-            // Mark non-sensitive login hint flag so homepage can check session without 401s for guests
-            try { localStorage.setItem('algraphy_logged_in', '1'); } catch (_) {}
-            // Determine dynamic redirection target (employees -> studio-panel/, clients -> studio-panel/profile)
-            const targetPage = data.isClient ? "studio-panel/profile" : "studio-panel/";
-            setTimeout(() => window.location.href = targetPage, 1000);
-        }
-
-        submitBtn.value = originalBtnText;
     }
 
     /**
@@ -140,36 +144,49 @@ class AuthHandler {
      */
     async handleSignup(e) {
         e.preventDefault();
-        const name = document.getElementById("signupName").value;
-        const email = document.getElementById("signupEmail").value;
-        const password = document.getElementById("signupPassword").value;
+        const name = document.getElementById("signupName").value.trim();
+        const email = document.getElementById("signupEmail").value.trim();
+        const password = document.getElementById("signupPassword").value.trim();
         const msgElement = document.getElementById("signupMsg");
         const submitBtn = this.signupForm.querySelector(".submit-btn");
 
-        const originalBtnText = submitBtn.value;
-        submitBtn.value = "CREATING...";
-
-        const formData = new FormData();
-        formData.append('full_name', name);
-        formData.append('email', email);
-        formData.append('password', password);
-
-        const data = await APIService.signup(formData);
-        this.displayStatus(msgElement, data);
-
-        if (data.status === 'success') {
-            // Switch to login tab and pre-fill email on success
-            setTimeout(() => {
-                if (this.tabs.loginBtn) {
-                    this.showTab('login');
-                    document.getElementById('loginEmail').value = email;
-                } else {
-                    window.location.href = "auth";
-                }
-            }, 1500);
+        if (!name || !email) {
+            this.displayStatus(msgElement, { status: 'error', message: 'Full name and email are required.' });
+            return;
+        }
+        if (password.length < 6) {
+            this.displayStatus(msgElement, { status: 'error', message: 'Password must be at least 6 characters.' });
+            return;
         }
 
-        submitBtn.value = originalBtnText;
+        const originalBtnText = submitBtn.value;
+        submitBtn.disabled = true;
+        submitBtn.value = "CREATING...";
+
+        try {
+            const formData = new FormData();
+            formData.append('full_name', name);
+            formData.append('email', email);
+            formData.append('password', password);
+
+            const data = await APIService.signup(formData);
+            this.displayStatus(msgElement, data);
+
+            if (data.status === 'success') {
+                // Switch to login tab and pre-fill email on success
+                setTimeout(() => {
+                    if (this.tabs.loginBtn) {
+                        this.showTab('login');
+                        document.getElementById('loginEmail').value = email;
+                    } else {
+                        window.location.href = "auth";
+                    }
+                }, 1500);
+            }
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.value = originalBtnText;
+        }
     }
 
     /**

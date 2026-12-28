@@ -16,16 +16,20 @@ window.fetchAndRenderLeads = async function() {
     const container = document.getElementById('leads-admin-workspace');
     if (!container) return;
 
+    container.innerHTML = '<div class="panel-loading-state"><i class="fa fa-spinner fa-spin"></i><p>Loading inquiries...</p></div>';
+
     try {
         const data = await APIService.fetchLeads();
         
         if (data.status === 'success') {
             allLeads = data.leads || [];
             renderLeads(allLeads, container);
+        } else {
+            container.innerHTML = `<div class="panel-error-state">${escapeInquiryHtml(data.message || 'Failed to load inquiries.')}</div>`;
         }
     } catch (error) {
         console.error('Error fetching leads:', error);
-        container.innerHTML = '<div style="color:red; padding:40px; text-align:center;">Failed to load inquiries.</div>';
+        container.innerHTML = '<div class="panel-error-state">Failed to load inquiries.</div>';
     }
 };
 
@@ -47,7 +51,7 @@ function renderLeads(leads, container) {
     container.innerHTML = '';
     
     if (leads.length === 0) {
-        container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:50px; color:var(--text-muted);">No inquiries found.</div>';
+        container.innerHTML = '<div class="panel-empty-state">No inquiries found.</div>';
         return;
     }
 
@@ -57,7 +61,11 @@ function renderLeads(leads, container) {
 
         const statusValue = lead.status || 'Pending';
         const statusClass = `status-${String(statusValue).toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
-        const submittedDate = lead.Created_At ? new Date(lead.Created_At).toLocaleString() : 'N/A';
+        const submittedDate = lead.Created_At
+            ? ((typeof Utils !== 'undefined' && typeof Utils.formatDateSafe === 'function')
+                ? Utils.formatDateSafe(lead.Created_At, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                : new Date(lead.Created_At).toLocaleString())
+            : 'N/A';
 
         card.innerHTML = `
             <div class="lead-status-banner ${statusClass}">${escapeInquiryHtml(statusValue)}</div>
@@ -98,13 +106,15 @@ window.updateLeadStatus = async function(id, status) {
         if (res.status === 'success') {
             window.fetchAndRenderLeads();
         } else {
-            alert('Update failed: ' + res.message);
+            alert('Update failed: ' + (res.message || res.error || 'Unknown error.'));
         }
     } catch (err) {
         console.error('Status update failed:', err);
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    const isAuthorized = window.algraphyAuthReady ? await window.algraphyAuthReady : Boolean(window.algraphyIsEmployee);
+    if (!isAuthorized) return;
     window.fetchAndRenderLeads();
 });

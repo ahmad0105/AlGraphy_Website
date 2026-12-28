@@ -131,7 +131,11 @@ class HeroHandler {
             return;
         }
 
+        if (previewElem.dataset.blobUrl) {
+            URL.revokeObjectURL(previewElem.dataset.blobUrl);
+        }
         const url = URL.createObjectURL(file);
+        previewElem.dataset.blobUrl = url;
         previewElem.src = url;
         previewElem.load();
         
@@ -153,14 +157,19 @@ class HeroHandler {
                 if (data.hero.bg_video && this.bgPreview) {
                     this.bgPreview.src = data.hero.bg_video;
                     this.bgPreview.load();
+                    this.bgPreview.play().catch(() => {});
                 }
                 if (data.hero.showreel_video && this.srPreview) {
                     this.srPreview.src = data.hero.showreel_video;
                     this.srPreview.load();
+                    this.srPreview.play().catch(() => {});
                 }
+            } else if (data) {
+                this.displayStatus({ status: 'error', message: data.message || 'Unable to load hero configuration.' });
             }
         } catch (error) {
             console.warn("Hero Data Sync Warning: Database may be empty or unreachable.", error);
+            this.displayStatus({ status: 'error', message: 'Failed to load hero configuration. Please check your connection.' });
         }
     }
 
@@ -226,7 +235,7 @@ class HeroHandler {
         } catch (err) {
             submitBtn.innerHTML = originalHtml;
             submitBtn.disabled = false;
-            this.displayStatus({ status: 'error', message: "Network error during upload. Check XAMPP settings." });
+            this.displayStatus({ status: 'error', message: "Network error during upload. Please check your connection and try again." });
         }
     }
 
@@ -248,7 +257,8 @@ class HeroHandler {
 }
 
 // Global Application Initialization
-document.addEventListener('DOMContentLoaded', () => {
-    const heroApp = new HeroHandler();
-    
+document.addEventListener('DOMContentLoaded', async () => {
+    const isAuthorized = window.algraphyAuthReady ? await window.algraphyAuthReady : Boolean(window.algraphyIsEmployee);
+    if (!isAuthorized) return;
+    new HeroHandler();
 });

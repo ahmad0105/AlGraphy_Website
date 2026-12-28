@@ -25,6 +25,14 @@ class BaseManager {
             if (e.target === this.addModal) this.closeModal(this.addModal);
             if (e.target === this.editModal) this.closeModal(this.editModal);
         });
+
+        // Close open modals on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (this.addModal && this.addModal.style.display === 'flex') this.closeModal(this.addModal);
+                if (this.editModal && this.editModal.style.display === 'flex') this.closeModal(this.editModal);
+            }
+        });
     }
 
     async load() {
@@ -37,7 +45,7 @@ class BaseManager {
                 this.items = this.api.extractData(res);
                 this.render();
             } else {
-                this.showError(`Failed to fetch ${this.entityName} architecture.`);
+                this.showError(res.message || res.error || `Failed to fetch ${this.entityName} architecture.`);
             }
         } catch (err) {
             console.error(`${this.entityName} Load Error:`, err);
@@ -90,24 +98,38 @@ class BaseManager {
         if (!modal) return;
         if (data) this.fillForm(modal, data);
         modal.style.display = 'flex';
-        gsap.from(modal.querySelector('.modal-content'), { scale: 0.9, opacity: 0, duration: 0.3 });
+        document.body.classList.add('modal-open');
+        const content = modal.querySelector('.modal-content');
+        if (window.gsap && content) {
+            gsap.fromTo(
+                content,
+                { scale: 0.9, opacity: 0 },
+                { scale: 1, opacity: 1, duration: 0.3, ease: 'power2.out', clearProps: 'transform,opacity' }
+            );
+        }
     }
 
     closeModal(modal) {
-        if (modal) modal.style.display = 'none';
+        if (modal) {
+            modal.style.display = 'none';
+            const anyOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
+                (m) => m.style.display === 'flex' || m.classList.contains('active')
+            );
+            document.body.classList.toggle('modal-open', anyOpen);
+        }
     }
 
     showLoading() {
         this.container.innerHTML = `
-            <div style="grid-column: 1/-1; text-align: center; padding: 50px;">
-                <i class="fa fa-spinner fa-spin" style="font-size: 2rem; color: var(--primary);"></i>
-                <p style="margin-top: 15px; color: var(--text-muted);">Syncing Logic...</p>
+            <div class="panel-loading-state">
+                <i class="fa fa-spinner fa-spin"></i>
+                <p>Syncing Logic...</p>
             </div>`;
     }
 
     showError(msg) {
         const div = document.createElement('div');
-        div.style.cssText = 'grid-column: 1/-1; color: red; text-align: center; padding: 40px;';
+        div.className = 'panel-error-state';
         div.textContent = msg == null ? '' : String(msg);
         this.container.innerHTML = '';
         this.container.appendChild(div);
@@ -115,7 +137,7 @@ class BaseManager {
 
     showEmptyState() {
         const div = document.createElement('div');
-        div.style.cssText = 'grid-column: 1/-1; text-align: center; padding: 50px; color: var(--text-muted);';
+        div.className = 'panel-empty-state';
         div.textContent = `No ${this.entityName} found.`;
         this.container.innerHTML = '';
         this.container.appendChild(div);

@@ -4,25 +4,6 @@
    Inherits core tokens from Dashboard.css
 */
 
-.manage-container {
-    padding: 40px;
-    max-width: 1400px;
-    margin: 0;
-}
-
-.header-flex {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 40px;
-}
-
-.header-flex h1 {
-    font-size: 2rem;
-    font-weight: 800;
-    letter-spacing: -1px;
-}
-
 /* Category Grid */
 .category-section {
     margin-bottom: 50px;
@@ -47,51 +28,39 @@
 
 .admin-services-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 25px;
     margin-bottom: 40px;
 }
 
 @media (max-width: 1600px) {
     .admin-services-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 1200px) {
     .admin-services-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 768px) {
-    .manage-container {
-        padding: 20px 16px;
-        /* More space for cards */
-    }
-
-    .workspace-header,
-    .header-flex {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 16px;
-    }
-
     .admin-services-grid {
         grid-template-columns: 1fr;
         gap: 20px;
     }
 
     .svc-preview {
-        height: 220px;
+        height: 185px;
     }
 
     .svc-info {
-        padding: 24px 20px;
+        padding: 20px 18px;
     }
 
     .svc-info h3 {
-        font-size: 1.35rem;
+        font-size: 1.15rem;
     }
 }
 
@@ -108,7 +77,7 @@
     border: 1px solid var(--border-dim);
     border-radius: 20px;
     overflow: hidden;
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
     display: flex;
     flex-direction: column;
 }
@@ -116,7 +85,7 @@
 .svc-admin-card:hover {
     border-color: var(--primary);
     background: rgba(220, 39, 38, 0.05);
-    transform: translateY(-8px);
+    transform: translateY(-6px);
     box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
 }
 
@@ -126,7 +95,7 @@
     object-fit: cover;
     border-bottom: 1px solid var(--border-dim);
     filter: grayscale(20%);
-    transition: 0.4s;
+    transition: filter 0.3s ease;
     background: #000;
 }
 
@@ -156,6 +125,7 @@
     font-weight: 700;
     color: #fff;
     margin-top: 0;
+    overflow-wrap: anywhere;
 }
 
 .svc-desc {
@@ -205,7 +175,7 @@
     font-weight: 600;
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -219,102 +189,34 @@
     color: #fff;
 }
 
-
-/* Modal Styling */
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.9);
-    backdrop-filter: blur(15px);
-    display: none;
+.delete-btn,
+.svc-delete-btn {
+    background: rgba(255, 77, 77, 0.1);
+    color: #ff4d4d;
+    border: 1px solid rgba(255, 77, 77, 0.2);
+    padding: 12px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+    display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 1000;
-    padding: 20px;
 }
 
+.delete-btn:hover,
+.svc-delete-btn:hover {
+    background: #ff4d4d;
+    color: #fff;
+    border-color: #ff4d4d;
+}
+
+/* Services Modal Sizing Override (inherits dashboard.css modal base) */
 .modal-content {
-    background: var(--bg-card);
-    width: 100%;
     max-width: 750px;
-    max-height: 90vh;
-    border-radius: 26px;
-    border: 1px solid var(--border-color);
-    padding: 36px;
-    position: relative;
-    overflow-y: auto;
 }
 
 .form-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
-}
-
-.form-group {
-    margin-bottom: 25px;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 10px;
-    color: var(--text-muted);
-    font-size: 0.9rem;
-    font-weight: 500;
-}
-
-.form-group input,
-.form-group textarea {
-    width: 100%;
-    padding: 15px;
-    background: var(--bg-dark);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    color: white;
-    font-family: inherit;
-    transition: 0.3s;
-}
-
-.form-group input:focus,
-.form-group textarea:focus {
-    border-color: var(--primary);
-    outline: none;
-    box-shadow: 0 0 10px var(--primary-glow);
-}
-
-.save-btn {
-    background: var(--primary);
-    color: white;
-    border: none;
-    padding: 18px;
-    border-radius: 15px;
-    font-weight: 800;
-    cursor: pointer;
-    width: 100%;
-    font-size: 1rem;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    transition: 0.3s;
-}
-
-.save-btn:hover {
-    transform: scale(1.02);
-    box-shadow: 0 10px 20px var(--primary-glow);
-}
-
-.close-modal {
-    position: absolute;
-    top: 25px;
-    right: 25px;
-    background: transparent;
-    border: none;
-    color: white;
-    font-size: 2rem;
-    cursor: pointer;
-}
-.svc-delete-btn:hover {
-    background: rgba(255, 85, 85, 0.1) !important;
-    border-color: rgba(255, 85, 85, 0.4) !important;
-    color: #ff5555 !important;
-    transform: translateY(-2px);
 }

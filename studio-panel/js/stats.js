@@ -36,16 +36,20 @@ class AnalyticsHandler {
             this.eventsBound = true;
         }
 
+        this.container.innerHTML = '<div class="panel-loading-state"><i class="fa fa-spinner fa-spin"></i><p>Loading analytics...</p></div>';
+
         try {
             const [statsRes, projRes, empRes] = await Promise.all([
-                APIService.fetchStats().catch(() => ({ status: 'error' })),
+                APIService.fetchStats().catch(() => ({ status: 'error', message: 'Failed to load analytics data.' })),
                 APIService.fetchProjects().catch(() => ({ status: 'error' })),
                 APIService.fetchEmployees().catch(() => ({ status: 'error' }))
             ]);
 
             if (statsRes.status === 'success') {
-                this.masterData = statsRes.data;
+                this.masterData = statsRes.data || [];
                 this.renderTable(this.masterData);
+            } else {
+                this.showError(statsRes.message || 'Failed to load analytics data.');
             }
 
             this.projects = projRes.status === 'success' ? projRes.projects : [];
@@ -55,8 +59,7 @@ class AnalyticsHandler {
             
         } catch (err) {
             console.error('Stats pull failed:', err);
-            // Don't show total error if it's just a data fetch issue, 
-            // the table renderer handles empty states.
+            this.showError('Failed to load analytics data.');
         }
     }
 
@@ -162,15 +165,27 @@ class AnalyticsHandler {
 
         // Modal Controls
         this.openModalBtn.onclick = () => {
-            const modalTitle = document.getElementById('assignModalTitle') || this.assignModal.querySelector('h1, h3');
+            const modalTitle = document.getElementById('assignModalTitle') || this.assignModal.querySelector('h1, h2, h3');
             if (modalTitle) modalTitle.innerHTML = '<i class="fa fa-users-cog"></i> Assign Team Resources';
-            this.assignModal.style.display = 'flex';
+            if (this.assignForm) this.assignForm.reset();
+            const statusMsg = document.getElementById('assignStatusMsg');
+            if (statusMsg) statusMsg.innerHTML = '';
+            this.openModal();
             this.resetAssignmentRows();
         };
 
         this.closeModalBtn.onclick = () => {
-            this.assignModal.style.display = 'none';
+            this.closeModal();
         };
+
+        window.addEventListener('click', (e) => {
+            if (e.target === this.assignModal) this.closeModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.assignModal && this.assignModal.style.display === 'flex') {
+                this.closeModal();
+            }
+        });
 
         this.addRowBtn.onclick = () => this.addAssignmentRow();
 
@@ -188,21 +203,39 @@ class AnalyticsHandler {
                 if (res.status === 'success') {
                     statusMsg.innerHTML = '<span style="color:#00ff00;">Assignment Successful! Reloading metrics...</span>';
                     setTimeout(() => {
-                        this.assignModal.style.display = 'none';
+                        this.closeModal();
+                        submitBtn.innerText = 'CONFIRM ASSIGNMENT & SYNC HOURS';
+                        submitBtn.disabled = false;
                         this.init(); // Refresh data
                         statusMsg.innerText = '';
                     }, 1500);
                 } else {
                     statusMsg.innerHTML = `<span style="color:red;">Error: ${escapeStatsHtml(res.message)}</span>`;
+                    submitBtn.innerText = 'CONFIRM ASSIGNMENT & SYNC HOURS';
+                    submitBtn.disabled = false;
                 }
             } catch (err) {
                 console.error(err);
                 statusMsg.innerHTML = '<span style="color:red;">Connection error. Architecture unstable.</span>';
-            } finally {
                 submitBtn.innerText = 'CONFIRM ASSIGNMENT & SYNC HOURS';
                 submitBtn.disabled = false;
             }
         };
+    }
+
+    openModal() {
+        if (!this.assignModal) return;
+        this.assignModal.style.display = 'flex';
+        document.body.classList.add('modal-open');
+    }
+
+    closeModal() {
+        if (!this.assignModal) return;
+        this.assignModal.style.display = 'none';
+        const anyOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(
+            (m) => m.style.display === 'flex' || m.classList.contains('active')
+        );
+        document.body.classList.toggle('modal-open', anyOpen);
     }
 
     handleSort(column) {
@@ -214,18 +247,24 @@ class AnalyticsHandler {
         }
 
         this.masterData.sort((a, b) => {
-            let valA = a[column] || 0;
-            let valB = b[column] || 0;
+            const rawA = a[column];
+            const rawB = b[column];
+            const isEmptyA = rawA === null || rawA === undefined || rawA === '';
+            const isEmptyB = rawB === null || rawB === undefined || rawB === '';
 
-            if (!isNaN(parseFloat(valA)) && isFinite(valA)) {
-                return this.sortDirection === 'asc' 
-                    ? parseFloat(valA) - parseFloat(valB) 
-                    : parseFloat(valB) - parseFloat(valA);
+            if (isEmptyA && isEmptyB) return 0;
+            if (isEmptyA) return this.sortDirection === 'asc' ? 1 : -1;
+            if (isEmptyB) return this.sortDirection === 'asc' ? -1 : 1;
+
+            const numA = parseFloat(rawA);
+            const numB = parseFloat(rawB);
+            if (!isNaN(numA) && isFinite(rawA) && !isNaN(numB) && isFinite(rawB)) {
+                return this.sortDirection === 'asc' ? numA - numB : numB - numA;
             }
 
             return this.sortDirection === 'asc'
-                ? valA.toString().localeCompare(valB.toString())
-                : valB.toString().localeCompare(valA.toString());
+                ? String(rawA).localeCompare(String(rawB))
+                : String(rawB).localeCompare(String(rawA));
         });
 
         this.renderTable(this.masterData);
@@ -259,7 +298,7 @@ class AnalyticsHandler {
                 // Branding the modal for EDIT mode
                 if (modalTitle) modalTitle.innerHTML = '<i class="fa fa-edit"></i> Update Project Resource Allocation';
                 
-                this.assignModal.style.display = 'flex';
+                this.openModal();
                 document.getElementById('assignProjDropdown').value = projectId;
                 
                 this.rowsContainer.innerHTML = '';
@@ -325,11 +364,13 @@ class AnalyticsHandler {
     }
 
     showError(msg) {
-        this.container.innerHTML = `<div style="color:red; padding:40px; text-align:center;"><i class="fa fa-exclamation-triangle"></i> ${escapeStatsHtml(msg)}</div>`;
+        this.container.innerHTML = `<div class="panel-error-state"><i class="fa fa-exclamation-triangle"></i> ${escapeStatsHtml(msg)}</div>`;
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    const isAuthorized = window.algraphyAuthReady ? await window.algraphyAuthReady : Boolean(window.algraphyIsEmployee);
+    if (!isAuthorized) return;
     new AnalyticsHandler();
 });
 

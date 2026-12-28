@@ -22,8 +22,9 @@
     { "src": "^/$", "dest": "/api/main" },
     { "src": "^/index\\.php$", "dest": "/api/main" },
     { "src": "^/(Assets|css|js)/(.*)$", "headers": { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" }, "continue": true },
+    { "src": "^/studio-panel/(css|js)/(.*)$", "headers": { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" }, "continue": true },
     { "handle": "filesystem" },
     { "src": "^/studio-panel/?$", "dest": "/studio-panel/index.html" },
-    { "src": "^/studio-panel/([^./]+)$", "dest": "/studio-panel/$1.html" }
+    { "src": "^/studio-panel/([^./]+)/?$", "dest": "/studio-panel/$1.html" }
   ]
 }

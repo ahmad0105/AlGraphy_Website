@@ -11,9 +11,9 @@
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/libs/fontawesome/css/all.min.css">
-    <link rel="stylesheet" href="css/dashboard.css?v=4">
-    <link rel="stylesheet" href="css/stats_manage.css?v=4">
-    <link rel="stylesheet" href="../css/cursor.css?v=4">
+    <link rel="stylesheet" href="css/dashboard.css?v=6">
+    <link rel="stylesheet" href="css/stats_manage.css?v=6">
+    <link rel="stylesheet" href="../css/cursor.css?v=6">
 </head>
 
 <body>
@@ -66,10 +66,10 @@
         <!-- Dynamic Assign Modal -->
         <div id="assignProjectModal" class="modal-overlay">
             <div class="modal-content" style="max-width: 600px;">
-                <button class="close-modal" id="closeAssignModal">&times;</button>
+                <button class="close-modal" id="closeAssignModal" type="button" aria-label="Close modal">&times;</button>
                 <div class="workspace-header premium-indicator">
                     <div class="header-titles">
-                        <h1 id="assignModalTitle">Assign Team Resources</h1>
+                        <h2 id="assignModalTitle" class="modal-title">Assign Team Resources</h2>
                         <p>Link employees to projects and record their deployment hours.</p>
                     </div>
                 </div>
@@ -82,8 +82,8 @@
                         </select>
                     </div>
 
+                    <label class="resource-allocation-label">Resource Allocation</label>
                     <div id="assignmentRows">
-                        <label style="display: block; margin-bottom: 15px; color: var(--text-white); font-weight: 700;">Resource Allocation</label>
                         <!-- Dynamic Rows Injected by JS -->
                         <div class="assignment-row">
                             <select name="employees[]" class="emp-select" required>
@@ -94,7 +94,7 @@
                         </div>
                     </div>
 
-                    <button type="button" id="addResourceRowBtn" style="background: rgba(255,255,255,0.05); color: #fff; border: 1px dashed var(--border-color); width: 100%; padding: 10px; border-radius: 8px; cursor: pointer; margin-bottom: 20px;">
+                    <button type="button" id="addResourceRowBtn" class="btn-dashed-add">
                         <i class="fa fa-plus"></i> ADD ANOTHER RESOURCE
                     </button>
 
@@ -107,13 +107,13 @@
 
     <!-- Scripts -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <script defer src="../js/config.js"></script>
-    <script defer src="../js/utils.js"></script>
-    <script defer src="../js/ui-classes.js"></script>
-    <script defer src="../js/api-service.js"></script>
-    <script defer src="js/stats.js?v=4"></script>
-    <script defer src="js/sidebar-loader.js?v=4"></script>
-    <script defer src="../js/cursor-loader.js"></script>
+    <script defer src="../js/config.js?v=6"></script>
+    <script defer src="../js/utils.js?v=6"></script>
+    <script defer src="../js/ui-classes.js?v=6"></script>
+    <script defer src="../js/api-service.js?v=6"></script>
+    <script defer src="js/sidebar-loader.js?v=6"></script>
+    <script defer src="js/stats.js?v=6"></script>
+    <script defer src="../js/cursor-loader.js?v=6"></script>
 </body>
 
 </html>

@@ -53,7 +53,12 @@ class APIService {
             // 2. Client/Server Error path (400+)
             try {
                 const errorData = await response.json();
-                return { ...errorData, isSystemError: false }; // Handled errors from PHP (e.g., wrong password)
+                return {
+                    ...errorData,
+                    status: errorData.status || 'error',
+                    message: errorData.message || errorData.error || `Request failed (${response.status})`,
+                    isSystemError: false
+                }; // Handled errors from PHP (e.g., wrong password)
             } catch (e) {
                 // Return a system error if the response isn't valid JSON (e.g., PHP error crash)
                 return { 
@@ -67,7 +72,7 @@ class APIService {
             console.error(`AlGraphy API Runtime Error (${endpoint}):`, error);
             return { 
                 status: 'error', 
-                message: 'Connection failed. Please ensure XAMPP (Apache/MySQL) is running.',
+                message: 'Connection failed. Please check your network connection and try again.',
                 isSystemError: true
             };
         }
@@ -80,7 +85,7 @@ class APIService {
 
     // Standard session logout
     static logout() {
-        return this.request(CONFIG.API.ENDPOINTS.LOGOUT, 'GET');
+        return this.request(CONFIG.API.ENDPOINTS.LOGOUT, 'POST');
     }
     
     // Authenticate guest/client users

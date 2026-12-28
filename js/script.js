@@ -528,7 +528,7 @@ const servicesSection = document.querySelector(".services-section");
 const tabBtns = document.querySelectorAll(".tab-btn");
 const serviceGrids = document.querySelectorAll(".services-grid");
 
-// Trigger clear entrance & reverse exit animation for service cards inside .container
+// Trigger cinematic entrance & reverse exit animation for service cards inside .container
 if (servicesSection && !prefersReducedMotion) {
     observeElementToggle(servicesSection,
         () => {
@@ -537,8 +537,8 @@ if (servicesSection && !prefersReducedMotion) {
                 const cards = activeGrid.querySelectorAll(".service-card");
                 gsap.killTweensOf(cards);
                 gsap.fromTo(cards,
-                    { y: 65, opacity: 0 },
-                    { y: 0, opacity: 1, duration: 1.05, stagger: 0.18, ease: "power3.out", overwrite: "auto" }
+                    { y: 95, scale: 0.9, rotationX: 12, transformPerspective: 900, opacity: 0 },
+                    { y: 0, scale: 1, rotationX: 0, opacity: 1, duration: 1.2, stagger: 0.2, ease: "expo.out", overwrite: "auto" }
                 );
             }
         },
@@ -548,11 +548,13 @@ if (servicesSection && !prefersReducedMotion) {
                 const cards = activeGrid.querySelectorAll(".service-card");
                 gsap.killTweensOf(cards);
                 gsap.to(cards, {
-                    y: 65,
+                    y: 80,
+                    scale: 0.92,
+                    rotationX: 10,
                     opacity: 0,
-                    duration: 0.7,
+                    duration: 0.75,
                     stagger: 0.08,
-                    ease: "power2.in",
+                    ease: "power3.in",
                     overwrite: "auto"
                 });
             }
@@ -740,17 +742,22 @@ cinematicPortfolioItems.forEach((item, index) => {
     const titleSpans = splitTextToSpans(title);
     const descSpans = splitTextToSpans(desc);
 
-    // Alternating direction: Even (0, 2) -> from Left, Odd (1, 3) -> from Right
-    const xStart = index % 2 === 0 ? -100 : 100;
+    const imgEl = image ? image.querySelector("img") : null;
+    const actionBtn = item.querySelector(".magnetic-project-btn");
 
-    // Set initial hidden state
-    gsap.set(item, { x: xStart, opacity: 0 });
+    // Alternating direction: Even (0, 2) -> from Left, Odd (1, 3) -> from Right
+    const xStart = index % 2 === 0 ? -140 : 140;
+
+    // Set initial cinematic hidden state
+    gsap.set(item, { x: xStart, scale: 0.94, opacity: 0 });
     if (image) gsap.set(image, { clipPath: "inset(0 0 100% 0)" });
+    if (imgEl) gsap.set(imgEl, { scale: 1.18 });
+    if (actionBtn) gsap.set(actionBtn, { scale: 0.5, opacity: 0 });
     if (text) gsap.set(text, { opacity: 1 });
 
     let activeTl = null;
 
-    // Clear, slower entrance AND matching reverse exit on scroll out
+    // Cinematic entrance & matching reverse exit on scroll
     observeElementToggle(item,
         () => {
             if (activeTl) activeTl.kill();
@@ -758,29 +765,39 @@ cinematicPortfolioItems.forEach((item, index) => {
 
             activeTl.to(item, {
                 x: 0,
+                scale: 1,
                 opacity: 1,
-                duration: 1.1,
-                ease: "power3.out",
+                duration: 1.25,
+                ease: "expo.out",
                 overwrite: "auto"
             });
 
             if (image) {
                 activeTl.to(image, {
                     clipPath: "inset(0 0 0% 0)",
-                    duration: 0.9,
-                    ease: "power2.out",
+                    duration: 1.15,
+                    ease: "power3.out",
                     overwrite: "auto"
-                }, "-=0.75");
+                }, "-=0.95");
+            }
+
+            if (imgEl) {
+                activeTl.to(imgEl, {
+                    scale: 1,
+                    duration: 1.35,
+                    ease: "power3.out",
+                    overwrite: "auto"
+                }, "<");
             }
 
             if (titleSpans.length > 0) {
                 activeTl.to(titleSpans, {
                     opacity: 1,
-                    duration: 0.05,
-                    stagger: 0.018,
+                    duration: 0.06,
+                    stagger: 0.022,
                     ease: "none",
                     overwrite: "auto"
-                }, "-=0.7");
+                }, "-=0.95");
             }
 
             if (descSpans.length > 0) {
@@ -790,15 +807,28 @@ cinematicPortfolioItems.forEach((item, index) => {
                     stagger: 0.012,
                     ease: "none",
                     overwrite: "auto"
-                }, "-=0.35");
+                }, "-=0.5");
+            }
+
+            if (actionBtn) {
+                activeTl.to(actionBtn, {
+                    scale: 1,
+                    opacity: 1,
+                    duration: 0.7,
+                    ease: "back.out(1.7)",
+                    overwrite: "auto"
+                }, "-=0.75");
             }
         },
         () => {
             if (activeTl) activeTl.kill();
             activeTl = gsap.timeline();
 
+            if (actionBtn) {
+                activeTl.to(actionBtn, { scale: 0.5, opacity: 0, duration: 0.3, ease: "power2.in", overwrite: "auto" });
+            }
             if (descSpans.length > 0) {
-                activeTl.to(descSpans, { opacity: 0, duration: 0.25, ease: "power1.in", overwrite: "auto" });
+                activeTl.to(descSpans, { opacity: 0, duration: 0.25, ease: "power1.in", overwrite: "auto" }, "<");
             }
             if (titleSpans.length > 0) {
                 activeTl.to(titleSpans, { opacity: 0, duration: 0.25, ease: "power1.in", overwrite: "auto" }, "<");
@@ -806,18 +836,27 @@ cinematicPortfolioItems.forEach((item, index) => {
             if (image) {
                 activeTl.to(image, {
                     clipPath: "inset(0 0 100% 0)",
-                    duration: 0.55,
-                    ease: "power2.in",
+                    duration: 0.6,
+                    ease: "power3.in",
+                    overwrite: "auto"
+                }, "<");
+            }
+            if (imgEl) {
+                activeTl.to(imgEl, {
+                    scale: 1.15,
+                    duration: 0.6,
+                    ease: "power3.in",
                     overwrite: "auto"
                 }, "<");
             }
             activeTl.to(item, {
                 x: xStart,
+                scale: 0.94,
                 opacity: 0,
-                duration: 0.75,
-                ease: "power2.in",
+                duration: 0.8,
+                ease: "power3.in",
                 overwrite: "auto"
-            }, "-=0.4");
+            }, "-=0.45");
         },
         { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }
     );
